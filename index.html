@@ -215,7 +215,19 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .clear-all{font-size:11px;color:#fca5a5;background:none;border:none;cursor:pointer}
 .clear-all:hover{color:#ef4444}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}.col{min-width:100%}}
-@media print{.tabs,.btn-row,.search-wrap,.sort-btns,.del-btn,.clear-all,.no-badge,.btn-primary,.btn-secondary,.cat-tabs{display:none !important}.body{border:none;min-height:auto}}
+.print-btn{padding:7px 12px;background:linear-gradient(180deg,#57534e,#292524);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #1c1917;transition:.1s;margin-left:4px}
+.print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
+.print-title{display:none}
+@media print{
+  .fit-wrap{transform:none !important}
+  .wrap{max-width:100%;padding:0}
+  .header,.tabs,.footer,.btn-row,.search-wrap,.sort-btns,.del-btn,.clear-all,.no-badge,.btn-primary,.btn-secondary,.cat-tabs,.date-btns,.reload-btn,.print-btn,.edit-btn,.card-actions,.toast{display:none !important}
+  .body{border:none;min-height:auto;padding:0}
+  .print-title{display:block;font-size:16px;font-weight:800;color:#000;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:12px}
+  .sum-section,.cat-shou,.order-card{break-inside:avoid;page-break-inside:avoid;box-shadow:none}
+  .sum-section-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff}
+}
 </style>
 </head>
 <body>
@@ -334,10 +346,10 @@ var APP = (function(){
     }).then(function(r){return r.json();});
   }
 
-  // 初期データ読込
-  function loadAll(){
-    isLoading=true;
-    render();
+  // 初期データ読込（silent=trueなら読込画面を出さず裏で更新）
+  function loadAll(silent){
+    if(!silent){ isLoading=true; render(); }
+    else { isSyncing=true; render(); }
     Promise.all([
       api("list"),
       api("listStaff")
@@ -345,10 +357,10 @@ var APP = (function(){
       var r1=results[0], r2=results[1];
       if(r1.ok) orders=r1.orders||[];
       if(r2.ok) staffList=r2.staff||["臼井","パート"];
-      isLoading=false;
+      isLoading=false; isSyncing=false;
       render();
     }).catch(function(e){
-      isLoading=false;
+      isLoading=false; isSyncing=false;
       showToast("⚠ 通信エラー："+e,"warn");
       render();
     });
@@ -422,7 +434,7 @@ var APP = (function(){
       h+='<button class="edit-cancel-btn" onclick="APP.cancelEdit()">編集をやめる</button>';
       h+='</div>';
     } else {
-      h+='<span class="no-badge">No.'+noFmt(nn)+'</span><span class="no-hint">（自動採番）</span>';
+      h+='<span class="no-badge">No.'+noFmt(nn)+'〜</span><span class="no-hint">（登録時に自動採番）</span>';
     }
     h+='<div class="row" style="margin-top:10px">';
     h+='<div class="col"><label>お客様名<span class="req">*</span></label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.setField(\'customer\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-furigana\')"></div>';
@@ -515,7 +527,7 @@ var APP = (function(){
       h+='<button class="btn-primary btn-edit-save" onclick="APP.addOrder()">💾 変更を保存（No.'+noFmt(form.no)+'）</button>';
       h+='<button class="btn-secondary" onclick="APP.cancelEdit()">キャンセル</button>';
     } else {
-      h+='<button class="btn-primary" onclick="APP.addOrder()">📝 注文を登録（No.'+noFmt(nn)+'）</button>';
+      h+='<button class="btn-primary" onclick="APP.addOrder()">📝 注文を登録</button>';
       h+='<button class="btn-secondary" onclick="APP.clearForm()">クリア</button>';
     }
     h+='</div>';
@@ -725,11 +737,16 @@ var APP = (function(){
     var sanpouShou=det.sanpou.reduce(function(a,d){return a+d.gouTotal;},0)/10;
     var totalShou=totalGou/10, riceKg=+(totalGou*R).toFixed(1);
 
-    var h='<div class="date-btns" style="margin-bottom:10px">';
+    var h='<div class="row" style="align-items:center;margin-bottom:10px">';
+    h+='<div class="date-btns" style="flex:1">';
     ["全日"].concat(DATES).forEach(function(d){
       h+='<button class="date-btn'+(dateFilter===d?" active":"")+'" style="padding:6px 14px;font-size:12px" onclick="APP.setDateFilter(\''+d+'\')">'+d+'</button>';
     });
     h+='</div>';
+    h+='<button class="reload-btn" onclick="APP.reload()">🔄 更新</button>';
+    h+='<button class="print-btn" onclick="APP.print()">🖨 印刷</button>';
+    h+='</div>';
+    h+='<div class="print-title">福壽堂本店 正月餅 製造指示書　'+(dateFilter==="全日"?"全日分":dateFilter+"受渡分")+'　（'+new Date().toLocaleString("ja-JP")+' 時点）</div>';
 
     // 上部サマリーカード
     h+='<div class="sum-stats">';
@@ -794,6 +811,8 @@ var APP = (function(){
         b.className=(["input","list","summary"][i]===t)?"active":"";
       });
       render();
+      // 一覧・製造指示書は他端末の登録を反映するため裏で再取得
+      if(t==="list"||t==="summary") loadAll(true);
     },
     setNum: function(cat,label,val){
       var prev=form.items[cat][label]||0;
@@ -864,7 +883,9 @@ var APP = (function(){
       render();
     },
     clearAll: function(){
-      if(!confirm("全注文を削除しますか？"))return;
+      if(!confirm("全注文（"+orders.length+"件）を削除しますか？\nこの操作は取り消せません。"))return;
+      var ans=prompt("本当に削除する場合は「削除」と入力してください");
+      if(ans!=="削除"){ showToast("キャンセルしました","warn"); return; }
       isSyncing=true; render();
       api("clear").then(function(r){
         isSyncing=false;
@@ -875,7 +896,8 @@ var APP = (function(){
         showToast("⚠ 通信エラー","warn"); render();
       });
     },
-    reload: function(){ soundClick(); loadAll(); },
+    reload: function(){ soundClick(); loadAll(true); },
+    print: function(){ soundClick(); window.print(); },
     init: function(){ loadAll(); },
     addOrder: function(){
       if(!form.customer.trim()){soundWarn();showToast("⚠ お客様名を入力してください","warn");return;}
@@ -921,16 +943,28 @@ var APP = (function(){
       }
 
       // === 新規登録モード ===
-      var nn=nextNo();
+      // 同一電話番号の既存注文があれば確認
+      var phoneNorm=form.phone.replace(/[^0-9]/g,"");
+      var dup=orders.filter(function(o){return (o.phone||"").replace(/[^0-9]/g,"")===phoneNorm;});
+      if(dup.length>0){
+        var names=dup.map(function(o){return "No."+noFmt(o.no)+" "+o.customer+"様("+o.date+")";}).join("\n");
+        if(!confirm("同じ電話番号の注文が既にあります：\n"+names+"\n\n別の注文として登録しますか？")) return;
+      }
       var customerName=form.customer;
-      var newOrder=Object.assign(JSON.parse(JSON.stringify(form)),{id:Date.now(),no:nn});
+      var newOrder=JSON.parse(JSON.stringify(form));
+      newOrder.id=Date.now();
       isSyncing=true; render();
-      api("add",{data:JSON.stringify(newOrder)}).then(function(r){
+      // 登録直前に最新データを取得してからNo.を採番（他端末との重複防止）
+      api("list").then(function(r0){
+        if(r0.ok) orders=r0.orders||orders;
+        newOrder.no=nextNo();
+        return api("add",{data:JSON.stringify(newOrder)});
+      }).then(function(r){
         isSyncing=false;
         if(r.ok){
           orders.push(newOrder);
           soundSuccess();
-          showToast("✅ No."+noFmt(nn)+" "+customerName+"様 登録完了","ok");
+          showToast("✅ No."+noFmt(newOrder.no)+" "+customerName+"様 登録完了","ok");
           form=emptyForm();
           render();
         } else {
