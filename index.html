@@ -218,6 +218,23 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-btn{padding:7px 12px;background:linear-gradient(180deg,#57534e,#292524);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #1c1917;transition:.1s;margin-left:4px}
 .print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
 .print-title{display:none}
+.voice-box{border:2px solid #1e40af;border-radius:10px;padding:8px 10px;margin:6px 0 10px;background:linear-gradient(180deg,#eff6ff,#fff)}
+.voice-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.voice-btn{padding:12px 18px;font-size:16px;font-weight:800;color:#fff;border:none;border-radius:10px;cursor:pointer;background:linear-gradient(180deg,#3b82f6,#1d4ed8);box-shadow:0 4px 0 #1e3a8a;position:relative;top:0;white-space:nowrap}
+.voice-btn:active{top:3px;box-shadow:0 1px 0 #1e3a8a}
+.voice-btn.rec{background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 4px 0 #7f1d1d;animation:vpulse 1s infinite}
+@keyframes vpulse{50%{opacity:.75}}
+.voice-hint{flex:1;min-width:200px;font-size:11px;color:#1e3a8a;line-height:1.5}
+.voice-text{width:100%;min-height:54px;margin-top:8px;border:2px solid #93c5fd;border-radius:8px;padding:6px 8px;font-size:14px;font-weight:600;color:#000;font-family:inherit;resize:vertical}
+.voice-actions{display:flex;gap:6px;margin-top:6px}
+.voice-apply{padding:6px 12px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer}
+.voice-clear{padding:6px 12px;background:#e7e5e4;color:#57534e;border:none;border-radius:6px;font-size:12px;cursor:pointer}
+.voice-report{margin-top:6px;font-size:12px;line-height:1.6}
+.vr-ok{color:#065f46}.vr-ok b{color:#000;background:#fef08a;padding:0 3px;border-radius:3px}
+.vr-miss{color:#b91c1c;font-weight:700}
+.vr-lack{color:#92400e;font-weight:700}
+.vr-note{color:#b91c1c;font-size:11px}
+@media print{.voice-box{display:none !important}}
 @media print{
   .fit-wrap{transform:none !important}
   .wrap{max-width:100%;padding:0}
@@ -436,6 +453,18 @@ var APP = (function(){
     } else {
       h+='<span class="no-badge">No.'+noFmt(nn)+'〜</span><span class="no-hint">（登録時に自動採番）</span>';
     }
+    // 音声入力パネル
+    h+='<div class="voice-box">';
+    h+='<div class="voice-top">';
+    h+='<button class="voice-btn'+(voiceOn?" rec":"")+'" onclick="APP.voiceToggle()">'+(voiceOn?"⏹ 話し終わったら押す":"🎤 話して入力")+'</button>';
+    h+='<div class="voice-hint">例：「山田太郎さん、ふりがな やまだたろう、電話 079の236の0302、28日、担当 臼井、お鏡餅 2升を1つ、小餅 1升5合を2つ、小餅 20個を1つ」</div>';
+    h+='</div>';
+    if(voiceShow||voiceOn||voiceText){
+      h+='<textarea id="voiceText" class="voice-text" placeholder="ここに聞き取った文章が出ます（キーボードで直してもOK）" oninput="APP.setVoiceText(this.value)">'+esc(voiceText)+'</textarea>';
+      h+='<div class="voice-actions"><button class="voice-apply" onclick="APP.voiceApply()">↻ この文章で反映</button><button class="voice-clear" onclick="APP.voiceClear()">閉じる</button></div>';
+      if(voiceReport) h+='<div class="voice-report">'+voiceReport+'</div>';
+    }
+    h+='</div>';
     h+='<div class="row" style="margin-top:10px">';
     h+='<div class="col"><label>お客様名<span class="req">*</span></label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.setField(\'customer\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-furigana\')"></div>';
     h+='<div class="col"><label>ふりがな<span class="req">*</span> <span style="color:#a8a29e;font-weight:400">（自動入力・修正可）</span></label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.setField(\'furigana\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-address\')"></div>';
@@ -535,6 +564,192 @@ var APP = (function(){
     setupIME();
   }
 
+  // ===== 音声入力 =====
+  var voiceText="", voiceOn=false, voiceRec=null, voiceReport="", voiceShow=false;
+  var KNUM={"〇":0,"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+  function kanjiToNum(s){
+    var n=0,cur=0;
+    for(var i=0;i<s.length;i++){
+      var c=s.charAt(i);
+      if(c==="十"){n+=(cur||1)*10;cur=0;}
+      else if(c==="百"){n+=(cur||1)*100;cur=0;}
+      else cur=KNUM[c]||0;
+    }
+    return n+cur;
+  }
+  // 升・合の聞き間違いを吸収（数字の直後だけ置き換える）
+  var SHO_ALT="升|生|章|賞|商|将|笙|匠|勝|象|症|性|正|省|晶|照|証|唱|焼|紹|しょう|ショウ|しょー|ショー|じょう|ジョウ|升目";
+  var GO_ALT="合|号|郷|豪|業|剛|強|壕|轟|ごう|ゴウ|ごー|ゴー|ごお|ゴオ";
+  function normalizeVoice(t){
+    t=(t||"").replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);});
+    t=t.replace(/[－―‐−]/g,"-");
+    // 数え言葉
+    var kz={"ひとつ":"1つ","ふたつ":"2つ","みっつ":"3つ","よっつ":"4つ","いつつ":"5つ","むっつ":"6つ","ななつ":"7つ","やっつ":"8つ","ここのつ":"9つ","いっこ":"1個","にこ":"2個","さんこ":"3個"};
+    Object.keys(kz).forEach(function(k){t=t.split(k).join(kz[k]);});
+    // 「いっしょう」「にしょう」等のひらがな数字
+    var hn={"いっ":"1","に":"2","さん":"3","よん":"4","ご":"5","ろく":"6","なな":"7","はっ":"8","きゅう":"9","じゅっ":"10"};
+    Object.keys(hn).forEach(function(k){
+      t=t.replace(new RegExp(k+"(しょう|ショウ|ごう|ゴウ)","g"),hn[k]+"$1");
+    });
+    // 漢数字 → 算用数字（単位の前だけ）
+    t=t.replace(new RegExp("([〇零一二三四五六七八九十百]+)(?=(?:"+SHO_ALT+"|"+GO_ALT+"|つ|個|コ|日|袋|箱|点|セット|半))","g"),function(m){return String(kanjiToNum(m));});
+    // 電話番号「079の236の0302」
+    t=t.replace(/(\d)\s*[のノ]\s*(?=\d)/g,"$1-");
+    // 単位の正規化
+    t=t.replace(new RegExp("(\\d)\\s*(?:"+SHO_ALT+")","g"),"$1升");
+    t=t.replace(new RegExp("(\\d)\\s*(?:"+GO_ALT+")","g"),"$1合");
+    t=t.replace(/升\s*(?:半|はん|ハン)/g,"升5合");
+    t=t.replace(/(\d+)升\s*(\d+)\s*(?=[^\d合升]|$)(?!\s*(?:つ|個|コ|袋|箱|点|セット))/g,"$1升$2合"); // 「1升5」→1升5合（直後に個数語が無い場合）
+    return t;
+  }
+  function fmtGou(g){
+    var s=Math.floor(g/10), r=Math.round((g%10)*100)/100;
+    return (s?s+"升":"")+(r?r+"合":"");
+  }
+  function fmtPhone(d){
+    if(d.length===11) return d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7);
+    if(/^0[789]9/.test(d)||/^0\d\d/.test(d)) return d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6);
+    return d;
+  }
+  function kataToHira(s){ return s.replace(/[ァ-ヶ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x60);}); }
+
+  function parseVoice(raw){
+    var t=normalizeVoice(raw);
+    var out={fields:{},items:[],custom:[],miss:[],norm:t};
+    var cut=function(s){ t=t.split(s).join("、"); };
+    // 電話
+    var pm=t.match(/0\d[\d\-]{7,12}\d/)||t.match(/0\d{1,4}[\s　]\d{1,4}[\s　]\d{3,4}/);
+    if(pm){ var d=pm[0].replace(/\D/g,""); if(d.length>=10&&d.length<=11){ out.fields.phone=fmtPhone(d); cut(pm[0]); } }
+    // 受渡日
+    var dm=t.match(/(?:12\s*月\s*)?(28|29|30)\s*日/);
+    if(dm){ out.fields.date="12/"+dm[1]; cut(dm[0]); }
+    // 担当
+    var sm=t.match(/担当(?:者)?\s*[はがを:：、]?\s*/);
+    staffList.forEach(function(s){
+      if(out.fields.staff||!s) return;
+      if(sm && t.substr(sm.index+sm[0].length,s.length)===s){ out.fields.staff=s; cut(sm[0]+s); }
+    });
+    if(!out.fields.staff){
+      staffList.forEach(function(s){
+        if(out.fields.staff||!s) return;
+        var i=t.indexOf(s);
+        if(i>=0 && !/^(さん|様|さま)/.test(t.substr(i+s.length,2))){ out.fields.staff=s; cut(s); }
+      });
+    }
+    // ふりがな
+    var fm=t.match(/(?:ふりがな|フリガナ|振り仮名|ふり仮名|よみがな|読み仮名|読みがな|読み|よみ)\s*[はがを:：、]?\s*([ぁ-んァ-ヶー\s　]{2,30})/);
+    if(fm){ out.fields.furigana=kataToHira(fm[1].replace(/[\s　]/g,"")); cut(fm[0]); }
+    // 住所・備考
+    var STOP="(?=\\s*(?:電話|でんわ|担当|備考|メモ|ふりがな|フリガナ|お鏡|鏡餅|おかがみ|小餅|こもち|子餅|三宝|三方|、|。|$))";
+    var am=t.match(new RegExp("住所\\s*[はがを:：、]?\\s*(.+?)"+STOP));
+    if(am){ out.fields.address=am[1].trim(); cut(am[0]); }
+    var nmm=t.match(/(?:備考|メモ)\s*[はがを:：、]?\s*(.+?)(?=\s*(?:電話|担当|住所|お鏡|鏡餅|おかがみ|小餅|こもち|三宝|三方|。|$))/);
+    if(nmm){ out.fields.note=nmm[1].trim(); cut(nmm[0]); }
+    // お客様名
+    var t2=t.replace(/^[\s、。]*(?:えー+と?|えっと|あの[ー]*|それでは|では|はい)[\s、。]*/,"");
+    var nm=t2.match(/(?:お名前|名前|氏名|お客様名?|お客さん)\s*[はがを:：、]?\s*([^\s、。,，0-9]{1,15}?)(?=さん|様|さま|です|[\s、。,，]|$)/);
+    if(!nm) nm=t2.match(/([一-龥々ぁ-んァ-ヶー]{1,12}?)\s*(?:さん|様|さま)/);
+    if(nm && !/担当/.test(nm[1])){ out.fields.customer=nm[1].replace(/^(お客様は?|お客さんは?)/,""); cut(nm[0]); }
+    // 商品
+    var PROD=/(三宝鏡?|三方鏡?|三法|さんぽう|サンポウ|お?鏡餅|お?かがみ(?:もち)?|オカガミ|鏡|小餅|子餅|こもち|コモチ|小持ち?)/g;
+    var hits=[], m;
+    while((m=PROD.exec(t))) hits.push({s:m.index,e:m.index+m[0].length,w:m[0]});
+    hits.forEach(function(hp,i){
+      var w=hp.w;
+      var cat=/^(三|さんぽう|サンポウ)/.test(w)?"sanpou":(/^(小|子|こもち|コモチ)/.test(w)?"komochi":"kagami");
+      var seg=t.slice(hp.e, i+1<hits.length?hits[i+1].s:t.length);
+      var stop=seg.search(/電話|住所|担当|備考|メモ|ふりがな|名前|。/);
+      if(stop>=0) seg=seg.slice(0,stop);
+      var re=/(\d+)升(?:(\d+(?:\.\d+)?)合)?|(\d+(?:\.\d+)?)合|(\d+)\s*(個入り?|個|コ|こ|つ|点|セット|袋|箱|枚|ケ|ヶ|パック)|を\s*(\d+)/g;
+      var list=[], cur=null, x;
+      while((x=re.exec(seg))){
+        if(x[1]||x[3]){
+          var gou=x[1]?(+x[1]*10+(+x[2]||0)):+x[3];
+          cur={cat:cat,gou:gou,qty:null}; list.push(cur);
+        } else {
+          var n=+(x[4]||x[6]); var isKo=x[5]&&x[5].charAt(0)==="個";
+          if(cat==="komochi"&&isKo&&(!cur||cur.qty!==null)&&[5,10,20,30,40].indexOf(n)>=0){
+            cur={cat:"komochiKo",ko:n,qty:null}; list.push(cur);
+          } else if(cur&&cur.qty===null){ cur.qty=n; }
+        }
+      }
+      if(!list.length){ out.miss.push(w+seg.replace(/[、\s]+$/,"")+"（サイズが聞き取れません）"); return; }
+      list.forEach(function(it){
+        var q=it.qty||1, label=null, c=it.cat;
+        if(c==="komochiKo") label=it.ko+"個";
+        else { var sz=P[c].sizes.filter(function(z){return z.g===it.gou;})[0]; if(sz) label=sz.l; }
+        if(label) out.items.push({cat:c,label:label,qty:q});
+        else out.custom.push({n:P[c].label.replace(/（.+）/,"")+" "+fmtGou(it.gou),q:q});
+      });
+    });
+    return out;
+  }
+
+  function applyVoice(text){
+    var r=parseVoice(text);
+    var done=[], firstCat=null;
+    var NAMES={customer:"お客様名",furigana:"ふりがな",phone:"電話",date:"受渡日",staff:"担当",address:"住所",note:"備考"};
+    Object.keys(r.fields).forEach(function(k){ form[k]=r.fields[k]; done.push(NAMES[k]+"："+r.fields[k]); });
+    var acc={};
+    r.items.forEach(function(it){ var key=it.cat+"|"+it.label; acc[key]=(acc[key]||0)+it.qty; });
+    Object.keys(acc).forEach(function(key){
+      var p=key.split("|"); form.items[p[0]][p[1]]=acc[key];
+      if(!firstCat) firstCat=p[0];
+      var lb=P[p[0]].label.replace(/（.+）/,"");
+      done.push("<b>"+lb+" "+p[1]+" × "+acc[key]+"</b>");
+    });
+    r.custom.forEach(function(c){
+      var slot=form.custom.filter(function(z){return !z.n;})[0];
+      if(!slot){ slot={n:"",q:0}; form.custom.push(slot); }
+      slot.n=c.n; slot.q=c.q;
+      done.push("<b>特注："+esc(c.n)+" × "+c.q+"</b>");
+      if(!firstCat) firstCat="custom";
+    });
+    if(firstCat) catTab=firstCat;
+    var lack=[];
+    if(!form.customer) lack.push("お客様名");
+    if(!form.furigana) lack.push("ふりがな");
+    if(!form.phone) lack.push("電話");
+    if(!form.date) lack.push("受渡日");
+    if(!form.staff) lack.push("担当");
+    var h="";
+    if(done.length) h+='<div class="vr-ok">✅ 反映：'+done.map(function(s){return s.indexOf("<b>")===0?s:esc(s);}).join("／")+'</div>';
+    if(r.miss.length) h+='<div class="vr-miss">❓ 読み取れず：'+r.miss.map(esc).join("／")+'</div>';
+    if(lack.length) h+='<div class="vr-lack">⚠ 未入力：'+lack.join("・")+'（手で入力してください）</div>';
+    h+='<div class="vr-note">升・合の数と個数を必ず確認してから登録してください</div>';
+    voiceReport=h;
+    if(done.length) soundSuccess(); else soundWarn();
+    render();
+  }
+
+  function voiceStart(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    voiceShow=true;
+    if(!SR){
+      showToast("⚠ この画面では音声認識が使えません。iPadはSafariで開くか、下の欄でキーボードのマイクを使ってください","warn");
+      render(); return;
+    }
+    voiceText=""; voiceReport="";
+    var rec=new SR();
+    rec.lang="ja-JP"; rec.continuous=true; rec.interimResults=true;
+    rec.onresult=function(e){
+      var s="";
+      for(var i=0;i<e.results.length;i++) s+=e.results[i][0].transcript+(e.results[i].isFinal?"、":"");
+      voiceText=s;
+      var ta=document.getElementById("voiceText"); if(ta) ta.value=voiceText;
+    };
+    rec.onerror=function(e){
+      if(e.error==="not-allowed"||e.error==="service-not-allowed") showToast("⚠ マイクが許可されていません。ブラウザの設定でマイクを許可してください","warn");
+      else if(e.error==="no-speech") showToast("⚠ 声が聞き取れませんでした","warn");
+    };
+    rec.onend=function(){
+      voiceOn=false; voiceRec=null;
+      if(voiceText.trim()) applyVoice(voiceText); else render();
+    };
+    try{ rec.start(); }catch(err){ showToast("⚠ 音声認識を開始できません","warn"); return; }
+    voiceRec=rec; voiceOn=true; soundClick(); render();
+  }
+
   function setupIME(){
     var inp=document.getElementById("f-customer");
     if(!inp)return;
@@ -611,7 +826,7 @@ var APP = (function(){
         ||(o.phone||"").indexOf(q)>=0
         ||String(o.no).padStart(4,"0").indexOf(q)>=0;
     }).sort(function(a,b){
-      if(sortBy==="furigana")return(a.furigana||"").localeCompare(b.furigana||"","ja");
+      if(sortBy==="furigana")return(a.furigana||a.customer||"").localeCompare(b.furigana||b.customer||"","ja");
       if(sortBy==="no")return(a.no||0)-(b.no||0);
       if(sortBy==="date")return(a.date||"").localeCompare(b.date||"");
       return 0;
@@ -825,6 +1040,11 @@ var APP = (function(){
       render();
     },
     setField: function(key,val){ form[key]=val; },
+    voiceToggle: function(){ if(voiceOn){ if(voiceRec) voiceRec.stop(); } else voiceStart(); },
+    setVoiceText: function(v){ voiceText=v; },
+    voiceApply: function(){ if(!voiceText.trim()){ soundWarn(); return; } applyVoice(voiceText); },
+    voiceClear: function(){ soundClick(); if(voiceRec) voiceRec.abort(); voiceOn=false; voiceShow=false; voiceText=""; voiceReport=""; render(); },
+    _parseVoice: function(s){ return parseVoice(s); },
     setCatTab: function(c){ soundClick(); catTab=c; render(); },
     nextOnEnter: function(e,nextId){
       if(e.key!=="Enter")return;
@@ -901,7 +1121,7 @@ var APP = (function(){
     init: function(){ loadAll(); },
     addOrder: function(){
       if(!form.customer.trim()){soundWarn();showToast("⚠ お客様名を入力してください","warn");return;}
-      if(!form.furigana.trim()){soundWarn();showToast("⚠ ふりがなを入力してください","warn");return;}
+      if(!form.furigana.trim()){ if(!confirm("ふりがなが未入力です（50音順の並びが崩れます）。このまま登録しますか？")) return; }
       if(!form.phone.trim()){soundWarn();showToast("⚠ 電話番号を入力してください","warn");return;}
       if(!form.staff.trim()){soundWarn();showToast("⚠ 担当者を選択してください","warn");return;}
       if(!form.date){soundWarn();showToast("⚠ 受渡日を選択してください","warn");return;}
