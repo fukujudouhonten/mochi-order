@@ -141,6 +141,8 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .tag-paid{font-size:12px;font-weight:800;padding:2px 10px;border-radius:12px;border:none;cursor:pointer}
 .tag-paid.yes{background:#15803d;color:#fff}
 .tag-paid.no{background:#fff;color:#b91c1c;border:2px solid #b91c1c}
+.tag-slip{font-family:monospace;font-size:12px;background:#1e3a8a;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700}
+.field-slip{font-family:monospace;font-size:16px !important;letter-spacing:1px}
 .tag-date{font-size:12px;background:#991b1b;color:#fff;padding:2px 10px;border-radius:12px;font-weight:700}
 .order-name{font-weight:800;font-size:15px;color:#000}
 .order-furi{font-size:12px;color:#57534e;font-weight:600}
@@ -404,7 +406,7 @@ var APP = (function(){
       items[c]={};
       P[c].sizes.forEach(function(s){ items[c][s.l]=0; });
     });
-    return {customer:"",furigana:"",phone:"",address:"",note:"",paid:false,date:"",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
+    return {slip:"",customer:"",furigana:"",phone:"",address:"",note:"",paid:false,date:"",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
   }
 
   function save(){ /* 不要：APIで直接保存 */ }
@@ -465,7 +467,7 @@ var APP = (function(){
     h+='<div class="voice-box">';
     h+='<div class="voice-top">';
     h+='<button class="voice-btn'+(voiceOn?" rec":"")+'" onclick="APP.voiceToggle()">'+(voiceOn?"⏹ 話し終わったら押す":"🎤 話して入力")+'</button>';
-    h+='<div class="voice-hint">例：「山田太郎さん、ふりがな やまだたろう、電話 079の236の0302、28日、担当 臼井、入金済み、お鏡餅 2升を1つ、小餅 1升5合を2つ、小餅 20個を1つ」</div>';
+    h+='<div class="voice-hint">例：「伝票 053360、山田太郎さん、ふりがな やまだたろう、電話 079の236の0302、28日、担当 臼井、入金済み、お鏡餅 2升を1つ、小餅 1升5合を2つ、小餅 20個を1つ」</div>';
     h+='</div>';
     if(voiceShow||voiceOn||voiceText){
       h+='<textarea id="voiceText" class="voice-text" placeholder="ここに聞き取った文章が出ます（キーボードで直してもOK）" oninput="APP.setVoiceText(this.value)">'+esc(voiceText)+'</textarea>';
@@ -474,6 +476,7 @@ var APP = (function(){
     }
     h+='</div>';
     h+='<div class="row" style="margin-top:10px">';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>伝票No.</label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-customer\')"></div>';
     h+='<div class="col"><label>お客様名<span class="req">*</span></label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.setField(\'customer\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-furigana\')"></div>';
     h+='<div class="col"><label>ふりがな<span class="req">*</span> <span style="color:#a8a29e;font-weight:400">（自動入力・修正可）</span></label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.setField(\'furigana\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-address\')"></div>';
     h+='</div>';
@@ -623,8 +626,14 @@ var APP = (function(){
   function kataToHira(s){ return s.replace(/[ァ-ヶ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x60);}); }
 
   function parseVoice(raw){
-    var t=normalizeVoice(raw);
+    var slip=null;
+    var pre=(raw||"").replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[Ｎｎ]/g,"N").replace(/[Ｏｏ]/g,"o");
+    var sp=pre.match(/(?:伝票|でんぴょう|デンピョウ|納品書|のうひんしょ)\s*(?:番号|ばんごう|ナンバー|なんばー|No\.?|NO\.?|no\.?)?\s*[はがを:：、.]?\s*(?:No\.?|NO\.?|ナンバー)?\s*(\d[\d\-]{0,9}\d|\d)\s*(?:番|号|ばん)?/i)
+          ||pre.match(/^[\s、。]*(?:No\.?|NO\.?|ナンバー|なんばー)\s*(\d[\d\-]{0,9}\d|\d)\s*(?:番|号|ばん)?/i);
+    if(sp){ slip=sp[1].replace(/\D/g,""); pre=pre.replace(sp[0],"、"); }
+    var t=normalizeVoice(pre);
     var out={fields:{},items:[],custom:[],miss:[],norm:t};
+    if(slip) out.fields.slip=slip;
     var cut=function(s){ t=t.split(s).join("、"); };
     // 電話
     var pm=t.match(/0\d[\d\-]{7,12}\d/)||t.match(/0\d{1,4}[\s　]\d{1,4}[\s　]\d{3,4}/);
@@ -707,7 +716,7 @@ var APP = (function(){
   function applyVoice(text){
     var r=parseVoice(text);
     var done=[], firstCat=null;
-    var NAMES={customer:"お客様名",furigana:"ふりがな",phone:"電話",date:"受渡日",staff:"担当",address:"住所",note:"備考",paid:"入金"};
+    var NAMES={slip:"伝票No.",customer:"お客様名",furigana:"ふりがな",phone:"電話",date:"受渡日",staff:"担当",address:"住所",note:"備考",paid:"入金"};
     Object.keys(r.fields).forEach(function(k){ form[k]=r.fields[k]; done.push(NAMES[k]+"："+(k==="paid"?(r.fields[k]?"入金済":"未入金"):r.fields[k])); });
     var acc={};
     r.items.forEach(function(it){ var key=it.cat+"|"+it.label; acc[key]=(acc[key]||0)+it.qty; });
@@ -843,17 +852,19 @@ var APP = (function(){
       return (o.customer||"").toLowerCase().indexOf(q)>=0
         ||(o.furigana||"").indexOf(q)>=0
         ||(o.phone||"").indexOf(q)>=0
-        ||String(o.no).padStart(4,"0").indexOf(q)>=0;
+        ||String(o.no).padStart(4,"0").indexOf(q)>=0
+        ||String(o.slip||"").indexOf(q)>=0;
     }).sort(function(a,b){
       if(sortBy==="furigana")return(a.furigana||a.customer||"").localeCompare(b.furigana||b.customer||"","ja");
       if(sortBy==="no")return(a.no||0)-(b.no||0);
+      if(sortBy==="slip")return String(a.slip||"~").localeCompare(String(b.slip||"~"),"ja",{numeric:true});
       if(sortBy==="date")return(a.date||"").localeCompare(b.date||"");
       return 0;
     });
 
     var h='<div class="row" style="align-items:center">';
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
-    h+='<input type="text" value="'+esc(search)+'" placeholder="No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
+    h+='<input type="text" value="'+esc(search)+'" placeholder="No.・伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
     h+='<div class="date-btns">';
     ["全日"].concat(DATES).forEach(function(d){
@@ -894,7 +905,7 @@ var APP = (function(){
 
     h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
     h+='<div class="sort-btns">';
-    [{k:"furigana",l:"50音順"},{k:"no",l:"No.順"},{k:"date",l:"日付順"}].forEach(function(s){
+    [{k:"furigana",l:"50音順"},{k:"no",l:"No.順"},{k:"slip",l:"伝票順"},{k:"date",l:"日付順"}].forEach(function(s){
       h+='<button class="sort-btn'+(sortBy===s.k?" active":"")+'" onclick="APP.setSort(\''+s.k+'\')">'+s.l+'</button>';
     });
     h+='</div>';
@@ -926,6 +937,7 @@ var APP = (function(){
         h+='<div class="order-card">';
         h+='<div class="order-top"><div class="order-tags">';
         h+='<span class="tag-no">No.'+noFmt(o.no)+'</span>';
+        if(o.slip) h+='<span class="tag-slip">伝票 '+esc(o.slip)+'</span>';
         h+='<span class="tag-date">'+o.date+'</span>';
         h+='<button class="tag-paid '+(o.paid?"yes":"no")+'" onclick="APP.togglePaid('+o.id+')" title="タップで切替">'+(o.paid?"入金済":"未入金")+'</button>';
         h+='<span class="order-name">'+esc(o.customer)+'</span>';
@@ -1188,6 +1200,12 @@ var APP = (function(){
       }
 
       // === 新規登録モード ===
+      // 同じ伝票No.が既に登録済みなら確認
+      if(form.slip&&String(form.slip).trim()){
+        var ds=String(form.slip).trim();
+        var dup2=orders.filter(function(o){return String(o.slip||"").trim()===ds&&o.id!==editingId;});
+        if(dup2.length&&!confirm("伝票No."+ds+" は既に登録されています（"+dup2.map(function(o){return o.customer+"様";}).join("、")+"）。\n重ねて登録しますか？")) return;
+      }
       // 同一電話番号の既存注文があれば確認
       var phoneNorm=form.phone.replace(/[^0-9]/g,"");
       var dup=orders.filter(function(o){return (o.phone||"").replace(/[^0-9]/g,"")===phoneNorm;});
@@ -1256,6 +1274,7 @@ var APP = (function(){
       // 不足プロパティの補完（古いデータ対策）
       if(!form.address) form.address="";
       if(!form.note) form.note="";
+      if(!form.slip) form.slip="";
       if(!form.custom||form.custom.length<3){
         form.custom=form.custom||[];
         while(form.custom.length<3) form.custom.push({n:"",q:0});
