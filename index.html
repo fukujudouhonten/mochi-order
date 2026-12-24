@@ -467,7 +467,7 @@ var APP = (function(){
     h+='<div class="voice-box">';
     h+='<div class="voice-top">';
     h+='<button class="voice-btn'+(voiceOn?" rec":"")+'" onclick="APP.voiceToggle()">'+(voiceOn?"⏹ 話し終わったら押す":"🎤 話して入力")+'</button>';
-    h+='<div class="voice-hint">例：「伝票 053360、山田太郎さん、ふりがな やまだたろう、電話 079の236の0302、28日、担当 臼井、入金済み、お鏡餅 2升を1つ、小餅 1升5合を2つ、小餅 20個を1つ」</div>';
+    h+='<div class="voice-hint">例：「053360、山田太郎、079の236の0302、28日、小餅 1升を2つ、お鏡餅 2升を1つ、入金済み」　※最初に伝票の数字、担当・住所・備考は言わなくてもOK</div>';
     h+='</div>';
     if(voiceShow||voiceOn||voiceText){
       h+='<textarea id="voiceText" class="voice-text" placeholder="ここに聞き取った文章が出ます（キーボードで直してもOK）" oninput="APP.setVoiceText(this.value)">'+esc(voiceText)+'</textarea>';
@@ -476,9 +476,9 @@ var APP = (function(){
     }
     h+='</div>';
     h+='<div class="row" style="margin-top:10px">';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>伝票No.</label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-customer\')"></div>';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>伝票No.<span class="req">*</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-customer\')"></div>';
     h+='<div class="col"><label>お客様名<span class="req">*</span></label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.setField(\'customer\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-furigana\')"></div>';
-    h+='<div class="col"><label>ふりがな<span class="req">*</span> <span style="color:#a8a29e;font-weight:400">（自動入力・修正可）</span></label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.setField(\'furigana\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-address\')"></div>';
+    h+='<div class="col"><label>ふりがな <span style="color:#a8a29e;font-weight:400">（自動入力・修正可）</span></label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.setField(\'furigana\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-address\')"></div>';
     h+='</div>';
     h+='<div class="row">';
     h+='<div class="col" style="flex:2"><label>住所</label><input type="text" class="field-address" id="f-address" value="'+esc(form.address)+'" placeholder="例：姫路市本町68" oninput="APP.setField(\'address\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-phone\')"></div>';
@@ -489,7 +489,7 @@ var APP = (function(){
     h+='<div class="col" style="flex:0 0 auto;min-width:0"><label>入金</label><div class="paid-btns"><button class="paid-btn no'+(!form.paid?" active":"")+'" onclick="APP.setPaid(false)">未入金</button><button class="paid-btn yes'+(form.paid?" active":"")+'" onclick="APP.setPaid(true)">入金済</button></div></div>';
     h+='</div>';
     h+='<div class="row">';
-    h+='<div class="col"><label>担当者<span class="req">*</span></label>';
+    h+='<div class="col"><label>担当者 <span style="color:#a8a29e;font-weight:400">（任意）</span></label>';
     h+='<div class="staff-wrap">';
     h+='<input type="text" class="field-staff" id="f-staff" readonly value="'+esc(form.staff)+'" placeholder="タップして選択" onfocus="APP.openStaff()" onclick="APP.openStaff()">';
     if(staffPopup){
@@ -632,6 +632,7 @@ var APP = (function(){
     var pre=(raw||"").replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[Ｎｎ]/g,"N").replace(/[Ｏｏ]/g,"o");
     var sp=pre.match(/(?:伝票|でんぴょう|デンピョウ|納品書|のうひんしょ)\s*(?:番号|ばんごう|ナンバー|なんばー|No\.?|NO\.?|no\.?)?\s*[はがを:：、.]?\s*(?:No\.?|NO\.?|ナンバー)?\s*(\d[\d\-]{0,9}\d|\d)\s*(?:番|号|ばん)?/i)
           ||pre.match(/^[\s、。]*(?:No\.?|NO\.?|ナンバー|なんばー)\s*(\d[\d\-]{0,9}\d|\d)\s*(?:番|号|ばん)?/i);
+    if(!sp){ sp=pre.match(/^[\s、。,]*(?:えー+と?|えっと|はい)?[\s、。,]*(\d{1,6})(?![\d\-]|\s*(?:月|日|年|升|合|個|つ|号|生|章|時|分))/); }
     if(sp){ slip=sp[1].replace(/\D/g,""); pre=pre.replace(sp[0],"、"); }
     var t=normalizeVoice(pre);
     var out={fields:{},items:[],custom:[],miss:[],norm:t};
@@ -751,11 +752,12 @@ var APP = (function(){
     });
     if(firstCat) catTab=firstCat;
     var lack=[];
+    if(!form.slip) lack.push("伝票No.");
     if(!form.customer) lack.push("お客様名");
-    if(!form.furigana) lack.push("ふりがな");
     if(!form.phone) lack.push("電話");
     if(!form.date) lack.push("受渡日");
-    if(!form.staff) lack.push("担当");
+    var anyItem=Object.keys(P).some(function(cat){return Object.keys(form.items[cat]).some(function(k){return form.items[cat][k]>0;});})||form.custom.some(function(z){return z.n&&z.q>0;});
+    if(!anyItem) lack.push("餅の種類");
     var h="";
     if(done.length) h+='<div class="vr-ok">✅ 反映：'+done.map(function(s){return s.indexOf("<b>")===0?s:esc(s);}).join("／")+'</div>';
     if(r.miss.length) h+='<div class="vr-miss">❓ 読み取れず：'+r.miss.map(esc).join("／")+'</div>';
@@ -1173,15 +1175,14 @@ var APP = (function(){
     print: function(){ soundClick(); window.print(); },
     init: function(){ loadAll(); },
     addOrder: function(){
+      if(!String(form.slip||"").trim()){soundWarn();showToast("⚠ 伝票No.を入力してください","warn");return;}
       if(!form.customer.trim()){soundWarn();showToast("⚠ お客様名を入力してください","warn");return;}
-      if(!form.furigana.trim()){ if(!confirm("ふりがなが未入力です（50音順の並びが崩れます）。このまま登録しますか？")) return; }
       if(!form.phone.trim()){soundWarn();showToast("⚠ 電話番号を入力してください","warn");return;}
-      if(!form.staff.trim()){soundWarn();showToast("⚠ 担当者を選択してください","warn");return;}
       if(!form.date){soundWarn();showToast("⚠ 受渡日を選択してください","warn");return;}
       var hasItems=Object.keys(P).some(function(cat){
         return Object.keys(form.items[cat]).some(function(k){return form.items[cat][k]>0;});
       })||form.custom.some(function(c){return c.n&&c.q>0;});
-      if(!hasItems){soundWarn();showToast("⚠ 商品を1つ以上入力してください","warn");return;}
+      if(!hasItems){soundWarn();showToast("⚠ 餅の種類と数量を入力してください","warn");return;}
 
       if(editingId!==null){
         // === 編集モード：既存注文を更新 ===
