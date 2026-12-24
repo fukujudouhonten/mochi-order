@@ -463,7 +463,8 @@ var APP = (function(){
     } else {
       h+='<span class="no-badge">No.'+noFmt(nn)+'〜</span><span class="no-hint">（登録時に自動採番）</span>';
     }
-    // 音声入力パネル
+    // 音声入力パネル（停止中：VOICE_ENABLED=true で復活）
+    if(VOICE_ENABLED){
     h+='<div class="voice-box">';
     h+='<div class="voice-top">';
     h+='<button class="voice-btn'+(voiceOn?" rec":"")+'" onclick="APP.voiceToggle()">'+(voiceOn?"⏹ 話し終わったら押す":"🎤 話して入力")+'</button>';
@@ -475,6 +476,7 @@ var APP = (function(){
       if(voiceReport) h+='<div class="voice-report">'+voiceReport+'</div>';
     }
     h+='</div>';
+    }
     h+='<div class="row" style="margin-top:10px">';
     h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>伝票No.<span class="req">*</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-customer\')"></div>';
     h+='<div class="col"><label>お客様名<span class="req">*</span></label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.setField(\'customer\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-furigana\')"></div>';
@@ -577,9 +579,10 @@ var APP = (function(){
   }
 
   // ===== 音声入力 =====
+  var VOICE_ENABLED=false; // 音声入力は停止中
   var voiceText="", voiceOn=false, voiceRec=null, voiceReport="", voiceShow=false;
   function keepVoice(){ try{ localStorage.setItem("mochi-voice-text",voiceText); }catch(e){} }
-  try{ voiceText=localStorage.getItem("mochi-voice-text")||""; if(voiceText) voiceShow=true; }catch(e){}
+  try{ localStorage.removeItem("mochi-voice-text"); }catch(e){}
   var KNUM={"〇":0,"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
   function kanjiToNum(s){
     var n=0,cur=0;
