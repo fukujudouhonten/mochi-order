@@ -578,6 +578,8 @@ var APP = (function(){
 
   // ===== 音声入力 =====
   var voiceText="", voiceOn=false, voiceRec=null, voiceReport="", voiceShow=false;
+  function keepVoice(){ try{ localStorage.setItem("mochi-voice-text",voiceText); }catch(e){} }
+  try{ voiceText=localStorage.getItem("mochi-voice-text")||""; if(voiceText) voiceShow=true; }catch(e){}
   var KNUM={"〇":0,"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
   function kanjiToNum(s){
     var n=0,cur=0;
@@ -640,6 +642,7 @@ var APP = (function(){
     if(pm){ var d=pm[0].replace(/\D/g,""); if(d.length>=10&&d.length<=11){ out.fields.phone=fmtPhone(d); cut(pm[0]); } else pm=null; }
     if(!pm){ // 市外局番なし（例：239-2143）→ 079を補う
       var lm=t.match(/電話(?:番号)?\s*[はがを:：、]?\s*(\d{3})\s*-?\s*(\d{4})(?!\d)/)||t.match(/(?:^|[^\d\-])(\d{3})-(\d{4})(?!\d)/);
+      if(!lm) lm=t.match(/(?:^|[^\d\-.])(\d{3})(\d{4})(?![\d升合個つ日年月号])/);
       if(lm){ out.fields.phone="079-"+lm[1]+"-"+lm[2]; cut(lm[0].replace(/^[^\d電]/,"")); }
     }
     // 受渡日
@@ -668,10 +671,10 @@ var APP = (function(){
     var fm=t.match(/(?:ふりがな|フリガナ|振り仮名|ふり仮名|よみがな|読み仮名|読みがな|読み|よみ)\s*[はがを:：、]?\s*([ぁ-んァ-ヶー\s　]{2,30})/);
     if(fm){ out.fields.furigana=kataToHira(fm[1].replace(/[\s　]/g,"")); cut(fm[0]); }
     // 住所・備考
-    var STOP="(?=\\s*(?:電話|でんわ|担当|備考|メモ|ふりがな|フリガナ|お鏡|鏡|おかがみ|小餅|小もち|小持|子餅|子もち|子持|こもち|三宝|三方|、|。|$))";
+    var STOP="(?=\\s*(?:電話|でんわ|担当|備考|メモ|ふりがな|フリガナ|お鏡|鏡|おかがみ|小餅|小もち|小持|子餅|子もち|子持|個もち|個餅|こもち|三宝|三方|、|。|$))";
     var am=t.match(new RegExp("住所\\s*[はがを:：、]?\\s*(.+?)"+STOP));
     if(am){ out.fields.address=am[1].trim(); cut(am[0]); }
-    var nmm=t.match(/(?:備考|メモ)\s*[はがを:：、]?\s*(.+?)(?=\s*(?:電話|担当|住所|お鏡|鏡|おかがみ|小餅|小もち|小持|子餅|子もち|子持|こもち|三宝|三方|。|$))/);
+    var nmm=t.match(/(?:備考|メモ)\s*[はがを:：、]?\s*(.+?)(?=\s*(?:電話|担当|住所|お鏡|鏡|おかがみ|小餅|小もち|小持|子餅|子もち|子持|個もち|個餅|こもち|三宝|三方|。|$))/);
     if(nmm){ out.fields.note=nmm[1].trim(); cut(nmm[0]); }
     // お客様名
     var t2=t.replace(/^[\s、。]*(?:えー+と?|えっと|あの[ー]*|それでは|では|はい)[\s、。]*/,"");
@@ -679,12 +682,12 @@ var APP = (function(){
     if(!nm) nm=t2.match(/([一-龥々ぁ-んァ-ヶー]{1,12}?)\s*(?:さん|様|さま)/);
     if(nm && !/担当/.test(nm[1])){ out.fields.customer=nm[1].replace(/^(お客様は?|お客さんは?)/,""); cut(nm[0]); }
     // 商品
-    var PROD=/(三宝鏡?|三方鏡?|三法|3宝|3方|さんぽう|サンポウ|お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|オカガミ(?:モチ)?|小(?:餅|もち|持ち?|モチ)|子(?:餅|もち|持ち?|モチ)|こもち|コモチ|粉もち|粉餅)/g;
+    var PROD=/(三宝鏡?|三方鏡?|三法|3宝|3方|さんぽう|サンポウ|お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|オカガミ(?:モチ)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|こもち|コモチ|小持)/g;
     var hits=[], m;
     while((m=PROD.exec(t))) hits.push({s:m.index,e:m.index+m[0].length,w:m[0]});
     hits.forEach(function(hp,i){
       var w=hp.w;
-      var cat=/^(三|3|さんぽう|サンポウ)/.test(w)?"sanpou":(/^(小|子|粉|こもち|コモチ)/.test(w)?"komochi":"kagami");
+      var cat=/^(三|3|さんぽう|サンポウ)/.test(w)?"sanpou":(/^(小|子|個|粉|こ|コモチ)/.test(w)?"komochi":"kagami");
       var seg=t.slice(hp.e, i+1<hits.length?hits[i+1].s:t.length);
       var stop=seg.search(/電話|住所|担当|備考|メモ|ふりがな|名前|。/);
       if(stop>=0) seg=seg.slice(0,stop);
@@ -710,6 +713,19 @@ var APP = (function(){
         else out.custom.push({n:P[c].label.replace(/（.+）/,"")+" "+fmtGou(it.gou),q:q});
       });
     });
+    if(!out.fields.customer){
+      var left=t;
+      for(var hi=hits.length-1;hi>=0;hi--){
+        var segEnd=hi+1<hits.length?hits[hi+1].s:t.length;
+        var sg=t.slice(hits[hi].e,segEnd); var st=sg.search(/電話|住所|担当|備考|メモ|ふりがな|名前|。/);
+        left=left.slice(0,hits[hi].s)+"、"+(st>=0?sg.slice(st):"")+left.slice(segEnd);
+      }
+      var STOPW=/(令和|平成|年|月|日|電話|番号|担当|入金|伝票|納品|住所|備考|メモ|ふりがな|お願い|です|ます|ナンバー|まだ|済|払|升|合|個|つ|曜)/;
+      var cand=left.split(/[、。,，\s　]+/).map(function(s){return s.replace(/^(えー+と?|えっと|あの)/,"");}).filter(function(s){
+        return /^[一-龥々ぁ-んァ-ヶー]{2,12}$/.test(s) && !STOPW.test(s) && staffList.indexOf(s)<0;
+      });
+      if(cand.length) out.fields.customer=cand[0];
+    }
     return out;
   }
 
@@ -763,7 +779,7 @@ var APP = (function(){
     rec.onresult=function(e){
       var s="";
       for(var i=0;i<e.results.length;i++) s+=e.results[i][0].transcript+(e.results[i].isFinal?"、":"");
-      voiceText=s;
+      voiceText=s; keepVoice();
       var ta=document.getElementById("voiceText"); if(ta) ta.value=voiceText;
     };
     rec.onerror=function(e){
@@ -1078,9 +1094,9 @@ var APP = (function(){
     setField: function(key,val){ form[key]=val; },
     setPaid: function(v){ soundClick(); form.paid=!!v; render(); },
     voiceToggle: function(){ if(voiceOn){ if(voiceRec) voiceRec.stop(); } else voiceStart(); },
-    setVoiceText: function(v){ voiceText=v; },
+    setVoiceText: function(v){ voiceText=v; keepVoice(); },
     voiceApply: function(){ if(!voiceText.trim()){ soundWarn(); return; } applyVoice(voiceText); },
-    voiceClear: function(){ soundClick(); if(voiceRec) voiceRec.abort(); voiceOn=false; voiceShow=false; voiceText=""; voiceReport=""; render(); },
+    voiceClear: function(){ soundClick(); if(voiceRec) voiceRec.abort(); voiceOn=false; voiceShow=false; voiceText=""; voiceReport=""; keepVoice(); render(); },
     _parseVoice: function(s){ return parseVoice(s); },
     setCatTab: function(c){ soundClick(); catTab=c; render(); },
     nextOnEnter: function(e,nextId){
