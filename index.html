@@ -683,7 +683,7 @@ var APP = (function(){
     if(!nm) nm=t2.match(/([一-龥々ぁ-んァ-ヶー]{1,12}?)\s*(?:さん|様|さま)/);
     if(nm && !/担当/.test(nm[1])){ out.fields.customer=nm[1].replace(/^(お客様は?|お客さんは?)/,""); cut(nm[0]); }
     // 商品
-    var PROD=/(三宝鏡?|三方鏡?|三法|3宝|3方|さんぽう|サンポウ|お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|オカガミ(?:モチ)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|こもち|コモチ|小持)/g;
+    var PROD=/(三宝鏡?|三方鏡?|三法|3宝|3方|さんぽう|サンポウ|お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|オカガミ(?:モチ)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|小文字|子文字|こもじ|コモジ|こもち|コモチ|小持)/g;
     var hits=[], m;
     while((m=PROD.exec(t))) hits.push({s:m.index,e:m.index+m[0].length,w:m[0]});
     hits.forEach(function(hp,i){
@@ -723,9 +723,9 @@ var APP = (function(){
       }
       var STOPW=/(令和|平成|年|月|日|電話|番号|担当|入金|伝票|納品|住所|備考|メモ|ふりがな|お願い|です|ます|ナンバー|まだ|済|払|升|合|個|つ|曜)/;
       var cand=left.split(/[、。,，\s　]+/).map(function(s){return s.replace(/^(えー+と?|えっと|あの)/,"");}).filter(function(s){
-        return /^[一-龥々ぁ-んァ-ヶー]{2,12}$/.test(s) && !STOPW.test(s) && staffList.indexOf(s)<0;
+        return /^[一-龥々ぁ-んァ-ヶー]{2,12}$/.test(s) && !STOPW.test(s) && !/[はがをにでとも]$/.test(s) && !/字/.test(s) && staffList.indexOf(s)<0;
       });
-      if(cand.length) out.fields.customer=cand[0];
+      if(cand.length){ out.fields.customer=cand[0]; out.nameGuess=true; }
     }
     return out;
   }
@@ -734,7 +734,7 @@ var APP = (function(){
   // 「森じゃなくて守」「森を守に変えて」→ 文字の置き換え
   // 「訂正、電話 239 2144」「間違い、小餅2升」→ 後から言った内容で上書き
   // 「小餅取り消し」→ その餅を0にする
-  var PRODW="お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|こもち|コモチ|三宝鏡?|三方鏡?|さんぽう";
+  var PRODW="お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|小文字|子文字|こもじ|こもち|コモチ|三宝鏡?|三方鏡?|さんぽう";
   function prodCat(w){ return /^(三|さんぽう)/.test(w)?"sanpou":(/^(小|子|個|粉|こ|コモチ)/.test(w)?"komochi":"kagami"); }
   function cleanY(y){
     y=y.replace(/(?:です|でした|に|で|の字|という字|って字|の漢字|漢字|ね|よ)+$/,"");
@@ -753,6 +753,12 @@ var APP = (function(){
     s=s.replace(/([^\s、。,，]{1,10}?)\s*(?:じゃなくて|じゃなく|ではなくて|ではなく|でなくて|でなく|やなくて|やなく)[、\s]*([^\s、。,，]{1,10})/g,function(m,x,y){
       x=cleanX(x); y=cleanY(y); if(x&&y&&x!==y) reps.push([x,y]); return "、";
     });
+    s=s.replace(/([^\s、。,，]{1,10}?)\s*(?:という字|って字|という漢字|の字|の漢字)\s*(?:は|が)?[、\s]*([^\s、。,，]{1,10})/g,function(m,x,y){
+      x=cleanX(x); y=cleanY(y); if(x&&y&&x!==y) reps.push([x,y]); return "、";
+    });
+    s=s.replace(/([^\s、。,，]{1,10}?)\s*(?:は|が)[、\s]*([^\s、。,，]{1,10}?)\s*(?:という字|って字|という漢字|の字)/g,function(m,x,y){
+      x=cleanX(x); y=cleanY(y); if(x&&y&&x!==y) reps.push([x,y]); return "、";
+    });
     s=s.replace(/([^\s、。,，]{1,10}?)を\s*([^\s、。,，]{1,10}?)に\s*(?:して|変えて|変更|訂正|直して|修正)(?:して)?(?:ください)?/g,function(m,x,y){
       x=cleanX(x); y=cleanY(y); if(x&&y&&x!==y) reps.push([x,y]); return "、";
     });
@@ -761,11 +767,13 @@ var APP = (function(){
     // 訂正で区切る
     var parts=s.split(/(?:訂正|修正|ていせい|しゅうせい|言い直し|やり直し|間違えました|間違えた|間違い|まちがい|まちがえた)\s*(?:します|して|です)?/);
     var res=parseCore(parts[0]);
+    res.nameGuess=!!res.nameGuess;
     res.reset=cancels.slice();
     for(var i=1;i<parts.length;i++){
       if(!parts[i].replace(/[\s、。,]/g,"")) continue;
       var r2=parseCore(parts[i]);
       Object.keys(r2.fields).forEach(function(k){ res.fields[k]=r2.fields[k]; });
+      if(r2.fields.customer) res.nameGuess=!!r2.nameGuess;
       var cats={}; r2.items.forEach(function(it){ cats[it.cat==="komochiKo"?"komochi":it.cat]=1; });
       res.items=res.items.filter(function(it){ return !cats[it.cat==="komochiKo"?"komochi":it.cat]; }).concat(r2.items);
       Object.keys(cats).forEach(function(k){ res.reset.push(k); });
@@ -788,6 +796,7 @@ var APP = (function(){
       (cat==="komochi"?["komochi","komochiKo"]:[cat]).forEach(function(cc){ Object.keys(form.items[cc]).forEach(function(k){ form.items[cc][k]=0; }); });
     });
     var NAMES={slip:"伝票No.",customer:"お客様名",furigana:"ふりがな",phone:"電話",date:"受渡日",staff:"担当",address:"住所",note:"備考",paid:"入金"};
+    if(r.nameGuess && form.customer && !r.fields.slip && !r.fields.phone) delete r.fields.customer; // 訂正だけの発話で名前を壊さない
     Object.keys(r.fields).forEach(function(k){ form[k]=r.fields[k]; done.push(NAMES[k]+"："+(k==="paid"?(r.fields[k]?"入金済":"未入金"):r.fields[k])); });
     var acc={};
     r.items.forEach(function(it){ var key=it.cat+"|"+it.label; acc[key]=(acc[key]||0)+it.qty; });
