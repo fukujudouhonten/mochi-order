@@ -350,7 +350,7 @@ var APP = (function(){
     komochiKo:{label:"小餅（個数）",sizes:[{l:"5個",g:1.25},{l:"10個",g:2.5},{l:"20個",g:5},{l:"30個",g:7.5},{l:"40個",g:10}]},
     sanpou:{label:"三宝鏡",sizes:[{l:"1合",g:1},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"1升",g:10}]}
   };
-  var DATES=["12/28","12/29","12/30"];
+  var DATES=["12/28","12/29","12/30","12/31"];
   // ===== GAS API設定 =====
   var GAS_URL="https://script.google.com/macros/s/AKfycbzsxwKMe6Y3OFAnGhygc2IpP3RmWxJRY9rw1cmST7ljghu9ZJDJeifdyrtJAomshu3cFQ/exec";
   var orders=[];
@@ -647,7 +647,7 @@ var APP = (function(){
       if(lm){ out.fields.phone="079-"+lm[1]+"-"+lm[2]; cut(lm[0].replace(/^[^\d電]/,"")); }
     }
     // 受渡日
-    var dm=t.match(/(?:12\s*月\s*)?(28|29|30)\s*日/);
+    var dm=t.match(/(?:12\s*月\s*)?(28|29|30|31)\s*日/);
     if(dm){ out.fields.date="12/"+dm[1]; cut(dm[0]); }
     // 入金（「未入金」「入金まだ」を先に判定）
     var PAID_NO=/(未入金|入金\s*(?:は\s*)?(?:まだ|無し|なし|ナシ|未|ありません|していない|してない)|まだ入金|未払い?|後払い|後ばらい|当日払い?|当日支払い?|受け?取り時(?:払い|に?支払い?|精算)?|引き?取り時(?:払い|に?支払い?)?|お渡し時(?:払い|に?支払い?)?)/;
@@ -683,16 +683,20 @@ var APP = (function(){
     if(!nm) nm=t2.match(/([一-龥々ぁ-んァ-ヶー]{1,12}?)\s*(?:さん|様|さま)/);
     if(nm && !/担当/.test(nm[1])){ out.fields.customer=nm[1].replace(/^(お客様は?|お客さんは?)/,""); cut(nm[0]); }
     // 商品
-    var PROD=/(三宝鏡?|三方鏡?|三法|3宝|3方|さんぽう|サンポウ|お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|オカガミ(?:モチ)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|小文字|子文字|こもじ|コモジ|こもち|コモチ|小持)/g;
+    var OTHER=[[/^(のり|海苔|ノリ)/,"のり餅"],[/^(海老|えび|エビ)/,"海老餅"],[/^(よもぎ|蓬|ヨモギ)/,"よもぎ餅"],[/^(黒豆|くろまめ)/,"黒豆餅"],[/^(豆|まめ)/,"豆餅"],[/^(あん|餡|アン)/,"あん餅"],[/^(とち|栃)/,"とち餅"],[/^(きび|キビ)/,"きび餅"],[/^(のし|熨斗)/,"のし餅"]];
+    var PROD=/((?:のり|海苔|ノリ|海老|えび|エビ|よもぎ|蓬|ヨモギ|黒豆|くろまめ|あん|餡|とち|栃|きび|キビ|のし|熨斗)(?:餅|もち|モチ|持ち)?|(?:豆|まめ)(?:餅|もち|モチ)|三宝鏡?|三方鏡?|三法|3宝|3方|さんぽう|サンポウ|お?鏡(?:餅|もち|持ち|モチ)?|お?かがみ(?:もち|餅)?|オカガミ(?:モチ)?|[小子個粉こ](?:餅|もち|持ち?|モチ)|小文字|子文字|こもじ|コモジ|こもち|コモチ|小持)/g;
+    // 「2合の海老」「1升の小餅」のようにサイズが先に来た場合は並べ替える
+    t=t.replace(new RegExp("(\\d+升(?:\\d+合)?|\\d+(?:\\.\\d+)?合)\\s*(?:法|の|は|を)?\\s*"+PROD.source+"(?!\\s*\\d+(?:升|合))","g"),function(m,sz,pw){ return pw+" "+sz+" "; });
     var hits=[], m;
     while((m=PROD.exec(t))) hits.push({s:m.index,e:m.index+m[0].length,w:m[0]});
     hits.forEach(function(hp,i){
       var w=hp.w;
-      var cat=/^(三|3|さんぽう|サンポウ)/.test(w)?"sanpou":(/^(小|子|個|粉|こ|コモチ)/.test(w)?"komochi":"kagami");
+      var otherName=null; OTHER.forEach(function(o){ if(!otherName&&o[0].test(w)) otherName=o[1]; });
+      var cat=otherName?"other":(/^(三|3|さんぽう|サンポウ)/.test(w)?"sanpou":(/^(小|子|個|粉|こ|コモチ)/.test(w)?"komochi":"kagami"));
       var seg=t.slice(hp.e, i+1<hits.length?hits[i+1].s:t.length);
       var stop=seg.search(/電話|住所|担当|備考|メモ|ふりがな|名前|。/);
       if(stop>=0) seg=seg.slice(0,stop);
-      var re=/(\d+)升(?:(\d+(?:\.\d+)?)合)?|(\d+(?:\.\d+)?)合|(\d+)\s*(個入り?|個|コ|こ|つ|点|セット|袋|箱|枚|ケ|ヶ|パック)|を\s*(\d+)/g;
+      var re=/(\d+)升(?:(\d+(?:\.\d+)?)合)?|(\d+(?:\.\d+)?)合|(\d+)\s*(個入り?|個|コ|こ|つ|点|セット|袋|箱|枚|ケ|ヶ|パック|本|組|ほん|ぽん|ぼん)|を\s*(\d+)/g;
       var list=[], cur=null, x;
       while((x=re.exec(seg))){
         if(x[1]||x[3]){
@@ -705,6 +709,11 @@ var APP = (function(){
           } else if(cur&&cur.qty===null){ cur.qty=n; }
         }
       }
+      if(cat==="other"){
+        if(!list.length){ var qm=seg.match(/(\d+)\s*(?:本|個|つ|袋|箱|枚|パック|組|ほん|ぽん|ぼん)/); out.custom.push({n:otherName,q:qm?+qm[1]:1}); return; }
+        list.forEach(function(it){ out.custom.push({n:otherName+" "+(it.gou!=null?fmtGou(it.gou):""),q:it.qty||1}); });
+        return;
+      }
       if(!list.length){ out.miss.push(w+seg.replace(/[、\s]+$/,"")+"（サイズが聞き取れません）"); return; }
       list.forEach(function(it){
         var q=it.qty||1, label=null, c=it.cat;
@@ -714,6 +723,16 @@ var APP = (function(){
         else out.custom.push({n:P[c].label.replace(/（.+）/,"")+" "+fmtGou(it.gou),q:q});
       });
     });
+    (function(){
+      var lf=t;
+      for(var hi=hits.length-1;hi>=0;hi--){
+        var se=hi+1<hits.length?hits[hi+1].s:t.length;
+        var sg2=t.slice(hits[hi].e,se); var st2=sg2.search(/電話|住所|担当|備考|メモ|ふりがな|名前|。/);
+        lf=lf.slice(0,hits[hi].s)+"、"+(st2>=0?sg2.slice(st2):"")+lf.slice(se);
+      }
+      var orph=lf.match(/[^、。]{0,6}\d+(?:升(?:\d+合)?|合)[^、。]{0,6}/g);
+      if(orph) orph.forEach(function(o){ out.miss.push(o.trim()+"（餅の種類が聞き取れません）"); });
+    })();
     if(!out.fields.customer){
       var left=t;
       for(var hi=hits.length-1;hi>=0;hi--){
