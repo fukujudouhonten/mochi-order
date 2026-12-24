@@ -133,6 +133,14 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .order-top{display:flex;justify-content:space-between;align-items:flex-start}
 .order-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tag-no{font-family:monospace;font-size:12px;background:#292524;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700}
+.paid-btns{display:flex;gap:4px}
+.paid-btn{padding:7px 10px;border-radius:8px;font-size:13px;font-weight:800;border:none;cursor:pointer;background:linear-gradient(180deg,#fff,#fafaf9);color:#78716c;box-shadow:0 3px 0 #e7e5e4;position:relative;top:0;white-space:nowrap}
+.paid-btn:active{top:3px;box-shadow:none}
+.paid-btn.no.active{background:linear-gradient(180deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 3px 0 #7f1d1d}
+.paid-btn.yes.active{background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;box-shadow:0 3px 0 #14532d}
+.tag-paid{font-size:12px;font-weight:800;padding:2px 10px;border-radius:12px;border:none;cursor:pointer}
+.tag-paid.yes{background:#15803d;color:#fff}
+.tag-paid.no{background:#fff;color:#b91c1c;border:2px solid #b91c1c}
 .tag-date{font-size:12px;background:#991b1b;color:#fff;padding:2px 10px;border-radius:12px;font-weight:700}
 .order-name{font-weight:800;font-size:15px;color:#000}
 .order-furi{font-size:12px;color:#57534e;font-weight:600}
@@ -396,7 +404,7 @@ var APP = (function(){
       items[c]={};
       P[c].sizes.forEach(function(s){ items[c][s.l]=0; });
     });
-    return {customer:"",furigana:"",phone:"",address:"",note:"",date:"",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
+    return {customer:"",furigana:"",phone:"",address:"",note:"",paid:false,date:"",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
   }
 
   function save(){ /* 不要：APIで直接保存 */ }
@@ -457,7 +465,7 @@ var APP = (function(){
     h+='<div class="voice-box">';
     h+='<div class="voice-top">';
     h+='<button class="voice-btn'+(voiceOn?" rec":"")+'" onclick="APP.voiceToggle()">'+(voiceOn?"⏹ 話し終わったら押す":"🎤 話して入力")+'</button>';
-    h+='<div class="voice-hint">例：「山田太郎さん、ふりがな やまだたろう、電話 079の236の0302、28日、担当 臼井、お鏡餅 2升を1つ、小餅 1升5合を2つ、小餅 20個を1つ」</div>';
+    h+='<div class="voice-hint">例：「山田太郎さん、ふりがな やまだたろう、電話 079の236の0302、28日、担当 臼井、入金済み、お鏡餅 2升を1つ、小餅 1升5合を2つ、小餅 20個を1つ」</div>';
     h+='</div>';
     if(voiceShow||voiceOn||voiceText){
       h+='<textarea id="voiceText" class="voice-text" placeholder="ここに聞き取った文章が出ます（キーボードで直してもOK）" oninput="APP.setVoiceText(this.value)">'+esc(voiceText)+'</textarea>';
@@ -475,6 +483,7 @@ var APP = (function(){
     h+='</div>';
     h+='<div class="row">';
     h+='<div class="col" style="flex:3"><label>備考</label><input type="text" class="field-note" id="f-note" value="'+esc(form.note)+'" placeholder="アレルギー・取置・配達など" oninput="APP.setField(\'note\',this.value)" onkeydown="APP.nextOnEnter(event,\'f-staff\')"></div>';
+    h+='<div class="col" style="flex:0 0 auto;min-width:0"><label>入金</label><div class="paid-btns"><button class="paid-btn no'+(!form.paid?" active":"")+'" onclick="APP.setPaid(false)">未入金</button><button class="paid-btn yes'+(form.paid?" active":"")+'" onclick="APP.setPaid(true)">入金済</button></div></div>';
     h+='</div>';
     h+='<div class="row">';
     h+='<div class="col"><label>担当者<span class="req">*</span></label>';
@@ -623,6 +632,12 @@ var APP = (function(){
     // 受渡日
     var dm=t.match(/(?:12\s*月\s*)?(28|29|30)\s*日/);
     if(dm){ out.fields.date="12/"+dm[1]; cut(dm[0]); }
+    // 入金（「未入金」「入金まだ」を先に判定）
+    var PAID_NO=/(未入金|入金\s*(?:は\s*)?(?:まだ|無し|なし|ナシ|未|ありません|していない|してない)|まだ入金|未払い?|後払い|後ばらい|当日払い?|当日支払い?|受け?取り時(?:払い|に?支払い?|精算)?|引き?取り時(?:払い|に?支払い?)?|お渡し時(?:払い|に?支払い?)?)/;
+    var PAID_YES=/(入金\s*(?:済み?|ずみ|すみ|住み|澄み|しました|あり|有り?|オッケー|OK|ok|完了)|(?:お)?支払い?\s*(?:済み?|ずみ|すみ|完了)|払い\s*(?:済み?|ずみ)|支払いました|払いました|前払い|前金|代金\s*(?:済み?|受け?取り済み?|もらってる|頂いてる|いただいてる|いただき済み?)|受け?取り済み?)/;
+    var pn=t.match(PAID_NO), py=pn?null:t.match(PAID_YES);
+    if(pn){ out.fields.paid=false; cut(pn[0]); }
+    else if(py){ out.fields.paid=true; cut(py[0]); }
     // 担当
     var sm=t.match(/担当(?:者)?\s*[はがを:：、]?\s*/);
     staffList.forEach(function(s){
@@ -688,8 +703,8 @@ var APP = (function(){
   function applyVoice(text){
     var r=parseVoice(text);
     var done=[], firstCat=null;
-    var NAMES={customer:"お客様名",furigana:"ふりがな",phone:"電話",date:"受渡日",staff:"担当",address:"住所",note:"備考"};
-    Object.keys(r.fields).forEach(function(k){ form[k]=r.fields[k]; done.push(NAMES[k]+"："+r.fields[k]); });
+    var NAMES={customer:"お客様名",furigana:"ふりがな",phone:"電話",date:"受渡日",staff:"担当",address:"住所",note:"備考",paid:"入金"};
+    Object.keys(r.fields).forEach(function(k){ form[k]=r.fields[k]; done.push(NAMES[k]+"："+(k==="paid"?(r.fields[k]?"入金済":"未入金"):r.fields[k])); });
     var acc={};
     r.items.forEach(function(it){ var key=it.cat+"|"+it.label; acc[key]=(acc[key]||0)+it.qty; });
     Object.keys(acc).forEach(function(key){
@@ -853,6 +868,8 @@ var APP = (function(){
         h+='<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px;text-align:center">';
         h+='<div style="font-size:11px;color:#991b1b;font-weight:600">'+d+'</div>';
         h+='<div style="font-size:14px;font-weight:700;color:#7f1d1d;margin-top:2px">'+os.length+'件 / '+shou+'升</div>';
+        var un=os.filter(function(o){return !o.paid;}).length;
+        if(os.length) h+='<div style="font-size:11px;font-weight:700;color:'+(un?'#b91c1c':'#166534')+'">'+(un?'未入金 '+un+'件':'全件入金済')+'</div>';
         if(k>0) h+='<div style="font-size:10px;color:#a8a29e">うち小餅'+k+'個</div>';
         h+='</div>';
       });
@@ -866,6 +883,8 @@ var APP = (function(){
       h+='<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#7f1d1d">';
       h+='<b>'+dateFilter+'</b>　'+fil.length+'件　合計 '+shou+'升('+g+'合)　餅米'+riceKg+'kg';
       if(k>0) h+='　うち小餅'+k+'個';
+      var un2=fil.filter(function(o){return !o.paid;}).length;
+      h+='　<span style="color:'+(un2?'#b91c1c':'#166534')+';font-weight:800">'+(un2?'未入金 '+un2+'件':'全件入金済')+'</span>';
       h+='</div>';
     }
 
@@ -904,6 +923,7 @@ var APP = (function(){
         h+='<div class="order-top"><div class="order-tags">';
         h+='<span class="tag-no">No.'+noFmt(o.no)+'</span>';
         h+='<span class="tag-date">'+o.date+'</span>';
+        h+='<button class="tag-paid '+(o.paid?"yes":"no")+'" onclick="APP.togglePaid('+o.id+')" title="タップで切替">'+(o.paid?"入金済":"未入金")+'</button>';
         h+='<span class="order-name">'+esc(o.customer)+'</span>';
         if(o.furigana) h+='<span class="order-furi">（'+esc(o.furigana)+'）</span>';
         h+='</div>';
@@ -1040,6 +1060,7 @@ var APP = (function(){
       render();
     },
     setField: function(key,val){ form[key]=val; },
+    setPaid: function(v){ soundClick(); form.paid=!!v; render(); },
     voiceToggle: function(){ if(voiceOn){ if(voiceRec) voiceRec.stop(); } else voiceStart(); },
     setVoiceText: function(v){ voiceText=v; },
     voiceApply: function(){ if(!voiceText.trim()){ soundWarn(); return; } applyVoice(voiceText); },
@@ -1194,6 +1215,20 @@ var APP = (function(){
         isSyncing=false;
         showToast("⚠ 通信エラー","warn"); render();
       });
+    },
+    togglePaid: function(id){
+      var o=orders.filter(function(x){return x.id===id;})[0];
+      if(!o) return;
+      var nv=!o.paid;
+      if(!confirm("No."+noFmt(o.no)+" "+o.customer+"様を「"+(nv?"入金済":"未入金")+"」にしますか？")) return;
+      var upd=JSON.parse(JSON.stringify(o)); upd.paid=nv;
+      isSyncing=true; render();
+      api("update",{id:id,data:JSON.stringify(upd)}).then(function(r){
+        isSyncing=false;
+        if(r.ok){ o.paid=nv; soundClick(); showToast((nv?"💰 入金済":"未入金")+"にしました：No."+noFmt(o.no)+" "+o.customer+"様","ok"); }
+        else showToast("⚠ 更新失敗","warn");
+        render();
+      }).catch(function(){ isSyncing=false; showToast("⚠ 通信エラー","warn"); render(); });
     },
     delOrder: function(id){
       if(!confirm("この注文を削除しますか？"))return;
