@@ -239,7 +239,43 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-btn{padding:7px 12px;background:linear-gradient(180deg,#57534e,#292524);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #1c1917;transition:.1s;margin-left:4px}
 .print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
 .print-title{display:none}
+.print-only{display:none}
+.gyou-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0;border-bottom:3px solid #991b1b}
+.gyou-tab{flex:1;min-width:56px;padding:9px 2px 7px;border-radius:8px 8px 0 0;font-size:15px;font-weight:800;border:2px solid #d6d3d1;border-bottom:none;background:#fafaf9;color:#57534e;cursor:pointer;line-height:1.1}
+.gyou-tab small{display:block;font-size:10px;font-weight:600;color:#a8a29e;margin-top:2px}
+.gyou-tab.active{background:#991b1b;color:#fff;border-color:#991b1b}
+.gyou-tab.active small{color:#fecaca}
+.gyou-tab.empty{opacity:.45}
+.list-print-bar{display:flex;gap:6px;justify-content:flex-end;margin:8px 0}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;align-items:start}
+.sum-grid .sum-section{margin-bottom:0}
+.pt{width:100%;border-collapse:collapse;font-size:10pt;color:#000}
+.pt th,.pt td{border:1px solid #000;padding:4px 5px;vertical-align:top;text-align:left}
+.pt th{background:#e7e5e4;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pt thead{display:table-header-group}
+.pt tr{break-inside:avoid;page-break-inside:avoid}
+.pt .c-no{width:11mm;font-family:monospace}
+.pt .c-slip{width:16mm;font-family:monospace}
+.pt .c-date{width:13mm}
+.pt .c-chk{width:9mm;text-align:center}
+.pt .c-name{width:38mm}
+.pt .c-tel{width:30mm;white-space:nowrap}
+.pt .furi{display:block;font-size:8pt;color:#444}
+.pt-head{font-size:14pt;font-weight:800;border-bottom:3px double #000;padding-bottom:4px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:flex-end}
+.pt-head small{font-size:9pt;font-weight:600}
+.pt-sum{font-size:10pt;margin:0 0 6px}
+.pt-page+.pt-page{break-before:page;page-break-before:always}
+@page{size:A4 portrait;margin:10mm}
 @media print{
+  .print-only{display:block !important}
+  .screen-only,.gyou-tabs,.list-print-bar{display:none !important}
+  .sum-grid{grid-template-columns:1fr 1fr;gap:6px}
+  .sum-stats{gap:6px;margin-bottom:6px}
+  .sum-stat{padding:6px;box-shadow:none}
+  .cat-shou-grid{gap:6px;margin-bottom:8px}
+  .cat-shou{padding:8px;box-shadow:none !important}
+  .sum-table td,.sum-table th{padding:4px 8px}
+  .sum-section-head{padding:5px 10px}
   .fit-wrap{transform:none !important}
   .wrap{max-width:100%;padding:0}
   .header,.tabs,.footer,.btn-row,.search-wrap,.sort-btns,.del-btn,.clear-all,.no-badge,.btn-primary,.btn-secondary,.cat-tabs,.date-btns,.reload-btn,.print-btn,.am-filter,.edit-btn,.card-actions,.toast{display:none !important}
@@ -394,6 +430,36 @@ var APP = (function(){
   var form=emptyForm();
   var editingId=null;
   var amFilter="all"; // all | am（午前受取のみ）
+  var gyouFilter="全部", printAllGyou=false;
+  var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
+  function gyouOf(o){ var g=gyou(o.furigana); if(g==="他"&&o.customer) g=gyou(o.customer); return g; }
+  function itemsText(o){
+    var items=[];
+    Object.keys(P).forEach(function(cat){
+      Object.keys(o.items&&o.items[cat]||{}).forEach(function(k){
+        var v=(o.items[cat]||{})[k];
+        if(v>0)items.push(P[cat].label.replace(/（.+）/,"")+' '+k+'×'+v);
+      });
+    });
+    (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(c.n+'×'+c.q);});
+    return items.join("、");
+  }
+  function printTable(arr,label){
+    var g=arr.reduce(function(a,o){return a+orderGou(o);},0);
+    var un=arr.filter(function(o){return !o.paid;}).length;
+    var am=arr.filter(function(o){return o.am;}).length;
+    var t='<div class="pt-page">';
+    t+='<div class="pt-head"><span>正月餅 注文一覧　'+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amFilter==="am"?"・午前受取のみ":"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
+    t+='<div class="pt-sum">'+arr.length+'件　合計 '+(g/10).toFixed(1)+'升'+(am?'　☀午前 '+am+'件':'')+'　未入金 '+un+'件</div>';
+    t+='<table class="pt"><thead><tr><th class="c-no">No.</th><th class="c-slip">伝票</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-name">お名前</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
+    arr.forEach(function(o){
+      t+='<tr><td class="c-no">'+noFmt(o.no)+'</td><td class="c-slip">'+esc(o.slip||"")+'</td><td class="c-date">'+(o.date||"")+'</td><td class="c-chk">'+(o.am?"☀":"")+'</td><td class="c-chk">'+(o.paid?"済":"未")+'</td>';
+      t+='<td class="c-name">'+esc(o.customer||"")+(o.furigana?'<span class="furi">'+esc(o.furigana)+'</span>':'')+'</td><td class="c-tel">'+esc(o.phone||"")+'</td>';
+      t+='<td>'+esc(itemsText(o))+(o.note?'<br><small>📝'+esc(o.note)+'</small>':'')+'</td></tr>';
+    });
+    t+='</tbody></table></div>';
+    return t;
+  }
   var focusNext=null; // 再描画後にフォーカスする欄
   var DATE_NOTE={"12/31":"午前のみ"};
 
@@ -649,8 +715,12 @@ var APP = (function(){
       if(sortBy==="date")return(a.date||"").localeCompare(b.date||"");
       return 0;
     });
+    var baseFil=fil;
+    var gCount={}; GYOU.forEach(function(g){gCount[g]=0;});
+    baseFil.forEach(function(o){gCount[gyouOf(o)]++;});
+    if(gyouFilter!=="全部") fil=baseFil.filter(function(o){return gyouOf(o)===gyouFilter;});
 
-    var h='<div class="row" style="align-items:center">';
+    var h='<div class="screen-only"><div class="row" style="align-items:center">';
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
     h+='<input type="text" value="'+esc(search)+'" placeholder="No.・伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
@@ -694,6 +764,13 @@ var APP = (function(){
       h+='</div>';
     }
 
+    h+='<div class="gyou-tabs">';
+    ["全部"].concat(GYOU).forEach(function(g){
+      var n=g==="全部"?baseFil.length:gCount[g];
+      h+='<button class="gyou-tab'+(gyouFilter===g?" active":"")+(n===0?" empty":"")+'" onclick="APP.setGyou(\''+g+'\')">'+g+'<small>'+n+'件</small></button>';
+    });
+    h+='</div>';
+    h+='<div class="list-print-bar"><button class="print-btn" onclick="APP.printList(false)">🖨 '+(gyouFilter==="全部"?"全件":gyouFilter)+'を印刷</button><button class="print-btn" onclick="APP.printList(true)">🖨 全行を行ごとに印刷（行ごとに改ページ）</button></div>';
     h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
     h+='<div class="sort-btns">';
     [{k:"furigana",l:"50音順"},{k:"no",l:"No.順"},{k:"slip",l:"伝票順"},{k:"date",l:"日付順"}].forEach(function(s){
@@ -710,8 +787,8 @@ var APP = (function(){
       var lastGyou=null;
       fil.forEach(function(o){
         // 50音順ソート時は行見出しを挿入
-        if(sortBy==="furigana"){
-          var g=gyou(o.furigana);
+        if(sortBy==="furigana"&&gyouFilter==="全部"){
+          var g=gyouOf(o);
           if(g!==lastGyou){
             h+='<div style="margin:10px 0 6px;padding:4px 10px;background:linear-gradient(90deg,#991b1b,#7f1d1d);color:#fff;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:1px">'+g+'</div>';
             lastGyou=g;
@@ -750,6 +827,18 @@ var APP = (function(){
         h+='</div>';
       });
     }
+    h+='</div>';
+    // 印刷用（A4タテ・表形式）
+    h+='<div class="print-only">';
+    if(printAllGyou){
+      GYOU.forEach(function(g){
+        var arr=baseFil.filter(function(o){return gyouOf(o)===g;});
+        if(arr.length) h+=printTable(arr,g==="他"?"他・名前なし":g);
+      });
+    } else {
+      h+=printTable(fil,gyouFilter==="全部"?"全件":(gyouFilter==="他"?"他・名前なし":gyouFilter));
+    }
+    h+='</div>';
     el.innerHTML=h;
   }
 
@@ -813,6 +902,7 @@ var APP = (function(){
     h+='</div>';
 
     // 各カテゴリの詳細テーブル
+    h+='<div class="sum-grid">';
     Object.keys(P).forEach(function(cat){
       if(det[cat].length===0)return;
       var catGou=det[cat].reduce(function(a,d){return a+d.gouTotal;},0);
@@ -841,6 +931,7 @@ var APP = (function(){
       h+='</tbody></table>';
       h+='</div>';
     }
+    h+='</div>';
     if(totalKo>0){
       h+='<div class="ko-box">小餅（個数注文）合計: <b>'+totalKo+'個</b> <span style="font-size:11px;margin-left:6px">※20個=5合、40個=1升で換算済み</span></div>';
     }
@@ -850,7 +941,7 @@ var APP = (function(){
   return {
     switchTab: function(t){
       soundClick();
-      tab=t;
+      tab=t; window.__tab=t;
       document.querySelectorAll(".tabs button").forEach(function(b,i){
         b.className=(["input","list","summary"][i]===t)?"active":"";
       });
@@ -936,6 +1027,8 @@ var APP = (function(){
       });
     },
     setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
+    setGyou: function(g){ soundClick(); gyouFilter=g; render(); window.scrollTo(0,0); },
+    printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
     setSearch: function(v){ search=v; render(); },
     setSort: function(k){ soundClick(); sortBy=k; render(); },
     setCustomName: function(i,v){ form.custom[i].n=v; },
@@ -1119,6 +1212,8 @@ APP.init();
 function autoFit(){
   var wrap=document.getElementById("fitWrap");
   if(!wrap)return;
+  // 一覧・製造指示書は縮小せず通常サイズでスクロール表示
+  if(window.__tab&&window.__tab!=="input"){ wrap.style.transform=""; document.body.style.minHeight=""; return; }
   // 一旦scaleをリセットして実寸を測る
   wrap.style.transform="scale(1)";
   var contentH=wrap.scrollHeight;
