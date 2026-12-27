@@ -403,7 +403,7 @@ var APP = (function(){
       items[c]={};
       P[c].sizes.forEach(function(s){ items[c][s.l]=0; });
     });
-    return {slip:"",customer:"",furigana:"",phone:"",address:"",note:"",paid:false,am:false,date:"",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
+    return {slip:"",customer:"",furigana:"",phone:"",address:"",note:"",paid:false,am:false,date:"12/30",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
   }
 
   function save(){ /* 不要：APIで直接保存 */ }
@@ -458,13 +458,13 @@ var APP = (function(){
       h+='<button class="edit-cancel-btn" onclick="APP.cancelEdit()">編集をやめる</button>';
       h+='</div>';
     } else {
-      h+='<span class="no-badge">No.'+noFmt(nn)+'〜</span><span class="no-hint">（登録時に自動採番）</span>';
+      h+='<span class="no-badge">管理No.'+noFmt(nn)+'〜</span><span class="no-hint">（アプリが自動で付ける番号・伝票No.とは別）</span>';
     }
     var nk="onkeydown=\"APP.nextOnEnter(event,'";  // Enterで次の欄へ
     // ① 伝票No. → ② 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
     h+='<div class="row" style="margin-top:10px;align-items:flex-end">';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>①伝票No.<span class="req">*</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>①伝票No. <span style="color:#a8a29e;font-weight:400">（空欄でも登録可）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" '+nk+'d-'+di+'\')"></div>';
     h+='<div class="col"><label>②受渡日<span class="req">*</span></label><div class="date-btns">';
     DATES.forEach(function(d,k){
       h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
@@ -964,7 +964,6 @@ var APP = (function(){
     print: function(){ soundClick(); window.print(); },
     init: function(){ loadAll(); },
     addOrder: function(){
-      if(!String(form.slip||"").trim()){soundWarn();showToast("⚠ 伝票No.を入力してください","warn");return;}
       if(!form.date){soundWarn();showToast("⚠ 受渡日を選択してください","warn");return;}
       var hasItems=Object.keys(P).some(function(cat){
         return Object.keys(form.items[cat]).some(function(k){return form.items[cat][k]>0;});
@@ -974,7 +973,7 @@ var APP = (function(){
       if(editingId!==null){
         // === 編集モード：既存注文を更新 ===
         var updated=Object.assign(JSON.parse(JSON.stringify(form)),{id:editingId});
-        var custName=form.customer?form.customer+"様":"伝票"+form.slip;
+        var custName=form.customer?form.customer+"様":(form.slip?"伝票"+form.slip:"");
         var origNo=form.no;
         isSyncing=true; render();
         api("update",{id:editingId,data:JSON.stringify(updated)}).then(function(r){
@@ -1017,7 +1016,7 @@ var APP = (function(){
         var names=dup.map(function(o){return "No."+noFmt(o.no)+" "+o.customer+"様("+o.date+")";}).join("\n");
         if(!confirm("同じ電話番号の注文が既にあります：\n"+names+"\n\n別の注文として登録しますか？")) return;
       }
-      var customerName=form.customer?form.customer+"様":"伝票"+form.slip;
+      var customerName=form.customer?form.customer+"様":(form.slip?"伝票"+form.slip:"");
       var newOrder=JSON.parse(JSON.stringify(form));
       newOrder.id=Date.now();
       isSyncing=true; render();
