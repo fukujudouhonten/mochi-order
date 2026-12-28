@@ -430,7 +430,7 @@ var APP = (function(){
   var form=emptyForm();
   var editingId=null;
   var amFilter="all"; // all | am（午前受取のみ）
-  var gyouFilter="全部", printAllGyou=false;
+  var gyouFilter="全部", printAllGyou=false, sortDir=1; // 1=昇順 -1=降順
   var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
   function gyouOf(o){ var g=gyou(o.furigana); if(g==="他"&&o.customer) g=gyou(o.customer); return g; }
   function itemsText(o){
@@ -684,6 +684,7 @@ var APP = (function(){
       if(sortBy==="date")return(a.date||"").localeCompare(b.date||"");
       return 0;
     });
+    if(sortDir<0) fil.reverse();
     var baseFil=fil;
     var gCount={}; GYOU.forEach(function(g){gCount[g]=0;});
     baseFil.forEach(function(o){gCount[gyouOf(o)]++;});
@@ -743,7 +744,7 @@ var APP = (function(){
     h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
     h+='<div class="sort-btns">';
     [{k:"furigana",l:"50音順"},{k:"no",l:"No.順"},{k:"slip",l:"伝票順"},{k:"date",l:"日付順"}].forEach(function(s){
-      h+='<button class="sort-btn'+(sortBy===s.k?" active":"")+'" onclick="APP.setSort(\''+s.k+'\')">'+s.l+'</button>';
+      h+='<button class="sort-btn'+(sortBy===s.k?" active":"")+'" onclick="APP.setSort(\''+s.k+'\')">'+s.l+(sortBy===s.k?(sortDir<0?' ▼降順':' ▲昇順'):'')+'</button>';
     });
     h+='</div>';
     h+='<div><span style="font-size:11px;color:#a8a29e">'+fil.length+'件</span>';
@@ -999,7 +1000,7 @@ var APP = (function(){
     setGyou: function(g){ soundClick(); gyouFilter=g; render(); window.scrollTo(0,0); },
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
     setSearch: function(v){ search=v; render(); },
-    setSort: function(k){ soundClick(); sortBy=k; render(); },
+    setSort: function(k){ soundClick(); if(sortBy===k){ sortDir=-sortDir; } else { sortBy=k; sortDir=1; } render(); },
     setCustomName: function(i,v){ form.custom[i].n=v; },
     setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); },
     clearForm: function(){
