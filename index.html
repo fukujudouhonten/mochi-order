@@ -678,7 +678,7 @@ var APP = (function(){
     var rows=[], g=0;
     Object.keys(P).forEach(function(cat){
       var parts=[];
-      P[cat].sizes.forEach(function(s){
+      P[cat].sizes.slice().sort(function(a,b){return b.g-a.g;}).forEach(function(s){ // 大きい順（左が大）
         var v=(form.items[cat]||{})[s.l]||0;
         if(v>0){ parts.push(s.l+'×'+v); g+=v*s.g; }
       });
