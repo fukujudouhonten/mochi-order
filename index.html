@@ -172,6 +172,8 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 /* 編集モードバー */
 .edit-mode-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(180deg,#fef3c7,#fde68a);border:2px solid #f59e0b;border-radius:10px;padding:8px 12px;margin-bottom:10px;box-shadow:0 2px 4px rgba(245,158,11,0.2)}
 .edit-mode-label{font-size:13px;font-weight:800;color:#92400e}
+.edit-slip-lbl{display:flex;white-space:nowrap;align-items:center;gap:6px;font-size:14px;font-weight:900;color:#92400e;margin:0}
+.edit-slip{width:150px;font-family:monospace;font-size:20px !important;font-weight:800;padding:6px 10px !important;border:3px solid #d97706 !important;border-radius:8px;background:#fff}
 .edit-mode-customer{font-size:13px;font-weight:700;color:#000;flex:1}
 .no-badge-edit{background:linear-gradient(180deg,#f59e0b,#d97706);box-shadow:0 2px 4px rgba(217,119,6,0.3)}
 .edit-cancel-btn{padding:5px 12px;background:#fff;color:#92400e;border:2px solid #f59e0b;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer}
@@ -506,7 +508,9 @@ var APP = (function(){
     }, type==="ok"?2800:3500);
   }
 
-  function render(){
+  var rendering=false;
+  function render(){ rendering=true; try{ render0(); } finally { rendering=false; } }
+  function render0(){
     var el=document.getElementById("content");
     if(isLoading){
       el.innerHTML='<div style="text-align:center;padding:60px 20px;color:#78716c"><div style="font-size:32px;margin-bottom:12px">⏳</div><div style="font-size:14px;font-weight:600">データ読み込み中...</div></div>';
@@ -527,8 +531,8 @@ var APP = (function(){
     if(isEdit){
       h+='<div class="edit-mode-bar">';
       h+='<span class="edit-mode-label">✏️ 編集モード</span>';
-      h+='<span class="no-badge no-badge-edit">No.'+noFmt(form.no)+'</span>';
-      h+='<span class="edit-mode-customer">'+esc(form.customer)+'様</span>';
+      h+='<label class="edit-slip-lbl">伝票No.<input type="text" inputmode="numeric" id="e-slip" class="edit-slip" value="'+esc(form.slip||"")+'" placeholder="伝票番号" oninput="APP.syncSlip(this.value,\'f-slip\')"></label>';
+      h+='<span class="edit-mode-customer">'+(form.customer?esc(form.customer)+'様':'')+' <small style="color:#92400e;font-weight:600">（管理No.'+noFmt(form.no)+'）</small></span>';
       h+='<button class="edit-cancel-btn" onclick="APP.cancelEdit()">編集をやめる</button>';
       h+='</div>';
     } else {
@@ -545,7 +549,7 @@ var APP = (function(){
     // ② 伝票No. → ③ 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
     h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（空欄でも登録可）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（空欄でも登録可）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.syncSlip(this.value,\'e-slip\')" '+nk+'d-'+di+'\')"></div>';
     h+='<div class="col"><label>③受渡日<span class="req">*</span></label><div class="date-btns">';
     DATES.forEach(function(d,k){
       h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
@@ -601,7 +605,7 @@ var APP = (function(){
     h+='<div class="row"><div class="col" style="flex:0 0 auto;min-width:0"><label>入金</label><div class="paid-btns"><button id="p-no" class="paid-btn no'+(!form.paid?" active":"")+'" onclick="APP.setPaid(false)">未入金</button><button id="p-yes" class="paid-btn yes'+(form.paid?" active":"")+'" onclick="APP.setPaid(true)">入金済</button></div></div></div>';
     h+='<div class="btn-row">';
     if(isEdit){
-      h+='<button id="btn-reg" class="btn-primary btn-edit-save" onclick="APP.addOrder()">💾 変更を保存（No.'+noFmt(form.no)+'）</button>';
+      h+='<button id="btn-reg" class="btn-primary btn-edit-save" onclick="APP.addOrder()">💾 変更を保存'+(form.slip?'（伝票'+esc(form.slip)+'）':'')+'</button>';
       h+='<button class="btn-secondary" onclick="APP.cancelEdit()">キャンセル</button>';
     } else {
       h+='<button id="btn-reg" class="btn-primary" onclick="APP.addOrder()">📝 注文を登録</button>';
@@ -991,7 +995,9 @@ var APP = (function(){
       render();
     },
     setField: function(key,val){ form[key]=val; },
+    syncSlip: function(v,other){ form.slip=v; var o=document.getElementById(other); if(o&&o.value!==v) o.value=v; },
     kanaInput: function(el,key,ev,fin){
+      if(rendering||!el.isConnected||document.getElementById(el.id)!==el) return; // 画面の書き換え中に消える欄は無視
       if(ev&&ev.isComposing){ form[key]=el.value; return; }
       var v=el.value, nv=romaKana(v,!!fin);
       if(nv!==v){ el.value=nv; try{el.setSelectionRange(nv.length,nv.length);}catch(e){} }
