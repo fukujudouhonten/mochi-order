@@ -85,6 +85,8 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .grid-custom{flex-direction:column;gap:4px}
 .num-wrap{display:flex;flex-direction:column;align-items:center;min-width:90px}
 .num-label{font-size:12px;color:#000;margin-bottom:3px;font-weight:700}
+.num-hl{background:#fde68a;border:2px solid #d97706;border-radius:10px;padding:3px 2px 5px}
+.num-hl .num-label{color:#92400e;font-size:14px;font-weight:900}
 .num-ctrl{display:flex;align-items:center;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,0.08),inset 0 0 0 1px #e7e5e4}
 .num-ctrl button{width:30px;height:30px;border:none;font-size:16px;font-weight:700;color:#57534e;cursor:pointer;transition:.1s;position:relative;top:0}
 .num-ctrl button:first-child{background:linear-gradient(180deg,#fafaf9,#e7e5e4);box-shadow:inset 0 -2px 0 #d6d3d1}
@@ -382,7 +384,7 @@ var APP = (function(){
   }
   var P={
     kagami:{label:"お鏡餅",sizes:[{l:"1合",g:1},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"6合",g:6},{l:"7合",g:7},{l:"8合",g:8},{l:"1升",g:10},{l:"1升5合",g:15},{l:"2升",g:20},{l:"3升",g:30},{l:"5升",g:50}]},
-    komochi:{label:"小餅（升・合）",sizes:[{l:"1合",g:1},{l:"2合",g:2},{l:"3合",g:3},{l:"4合",g:4},{l:"5合",g:5},{l:"6合",g:6},{l:"7合",g:7},{l:"8合",g:8},{l:"9合",g:9},{l:"1升",g:10}]},
+    komochi:{label:"小餅（升・合）",sizes:[{l:"1升",g:10,hl:1},{l:"2升",g:20},{l:"8合",g:8},{l:"5合",g:5},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"4合",g:4,hide:1},{l:"6合",g:6,hide:1},{l:"7合",g:7,hide:1},{l:"9合",g:9,hide:1}]},
     komochiKo:{label:"小餅（個数）",sizes:[{l:"5個",g:1.25},{l:"10個",g:2.5},{l:"20個",g:5},{l:"30個",g:7.5},{l:"40個",g:10}]},
     sanpou:{label:"三宝鏡",sizes:[{l:"1合",g:1},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"1升",g:10}]}
   };
@@ -579,9 +581,12 @@ var APP = (function(){
     } else {
       h+='<div class="grid">';
       var nextCat=cats[cats.indexOf(catTab)+1];
-      P[catTab].sizes.forEach(function(s,k){
-        var v=form.items[catTab][s.l];
-        h+='<div class="num-wrap">';
+      var qk=0;
+      P[catTab].sizes.forEach(function(s){
+        var v=form.items[catTab][s.l]||0;
+        if(s.hide&&!v) return; // 以前のサイズは入力済みのときだけ表示
+        var k=qk++;
+        h+='<div class="num-wrap'+(s.hl?' num-hl':'')+'">';
         h+='<span class="num-label">'+s.l+'</span>';
         h+='<div class="num-ctrl">';
         h+='<button tabindex="-1" onclick="APP.setNum(\''+catTab+'\',\''+s.l+'\','+(v-1)+')">−</button>';
