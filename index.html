@@ -527,23 +527,23 @@ var APP = (function(){
       h+='<span class="no-badge">管理No.'+noFmt(nn)+'〜</span><span class="no-hint">（アプリが自動で付ける番号・伝票No.とは別）</span>';
     }
     var nk="onkeydown=\"APP.nextOnEnter(event,'";  // Enterで次の欄へ
-    // ① 伝票No. → ② 受渡日（＋午前受取）
+    // ① お客様情報（任意）：お客様名 → 電話番号 → ふりがな
+    h+='<div class="sec-label" style="margin-top:10px">①お客様情報 <span class="sec-hint">（任意・入力しなくても登録できます）</span></div>';
+    h+='<div class="row">';
+    h+='<div class="col"><label>お客様名</label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.kanaInput(this,\'customer\',event)" onblur="APP.kanaInput(this,\'customer\',null,true)" '+nk+'f-phone\')"></div>';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-furigana\')"></div>';
+    h+='<div class="col"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.kanaInput(this,\'furigana\',event)" onblur="APP.kanaInput(this,\'furigana\',null,true)" '+nk+'f-slip\')"></div>';
+    h+='</div>';
+    // ② 伝票No. → ③ 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
-    h+='<div class="row" style="margin-top:10px;align-items:flex-end">';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>①伝票No. <span style="color:#a8a29e;font-weight:400">（空欄でも登録可）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" '+nk+'d-'+di+'\')"></div>';
-    h+='<div class="col"><label>②受渡日<span class="req">*</span></label><div class="date-btns">';
+    h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（空欄でも登録可）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col"><label>③受渡日<span class="req">*</span></label><div class="date-btns">';
     DATES.forEach(function(d,k){
       h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
     });
     h+='</div></div>';
     h+='<div class="col" style="flex:0 0 auto;min-width:0"><label>受取時間 <span style="color:#a8a29e;font-weight:400">（任意）</span></label><button id="am-btn" class="am-btn'+(form.am?" active":"")+'" onclick="APP.toggleAm()">'+(form.am?"☀ 午前受取":"☀ 午前？")+'</button></div>';
-    h+='</div>';
-    // ③ お客様情報（任意）：お客様名 → 電話番号 → ふりがな
-    h+='<div class="sec-label" style="margin-top:6px">③お客様情報 <span class="sec-hint">（任意・入力しなくても登録できます）</span></div>';
-    h+='<div class="row">';
-    h+='<div class="col"><label>お客様名</label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.setField(\'customer\',this.value)" '+nk+'f-phone\')"></div>';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-furigana\')"></div>';
-    h+='<div class="col"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.setField(\'furigana\',this.value)" '+nk+'ct-'+catTab+'\')"></div>';
     h+='</div>';
     // ④ 餅の種類と数量
     h+='<div class="sec-label">④餅の種類と数量<span class="req">*</span> <span class="sec-hint">（種類を選んでEnter → 数量を入力、Tabで次のサイズ、Enterで次の種類へ）</span></div>';
@@ -623,6 +623,36 @@ var APP = (function(){
       }
       kanaBuf=[];
     });
+  }
+
+  // ローマ字→ひらがな変換（英字入力モードのままでも、かなになる）
+  var RK={a:"あ",i:"い",u:"う",e:"え",o:"お",ka:"か",ki:"き",ku:"く",ke:"け",ko:"こ",ga:"が",gi:"ぎ",gu:"ぐ",ge:"げ",go:"ご",sa:"さ",si:"し",shi:"し",su:"す",se:"せ",so:"そ",za:"ざ",zi:"じ",ji:"じ",zu:"ず",ze:"ぜ",zo:"ぞ",ta:"た",ti:"ち",chi:"ち",tu:"つ",tsu:"つ",te:"て",to:"と",da:"だ",di:"ぢ",du:"づ",de:"で",do:"ど",na:"な",ni:"に",nu:"ぬ",ne:"ね",no:"の",ha:"は",hi:"ひ",hu:"ふ",fu:"ふ",he:"へ",ho:"ほ",ba:"ば",bi:"び",bu:"ぶ",be:"べ",bo:"ぼ",pa:"ぱ",pi:"ぴ",pu:"ぷ",pe:"ぺ",po:"ぽ",ma:"ま",mi:"み",mu:"む",me:"め",mo:"も",ya:"や",yu:"ゆ",yo:"よ",ra:"ら",ri:"り",ru:"る",re:"れ",ro:"ろ",wa:"わ",wo:"を","n'":"ん",xa:"ぁ",xi:"ぃ",xu:"ぅ",xe:"ぇ",xo:"ぉ",la:"ぁ",li:"ぃ",lu:"ぅ",le:"ぇ",lo:"ぉ",xya:"ゃ",xyu:"ゅ",xyo:"ょ",lya:"ゃ",lyu:"ゅ",lyo:"ょ",xtu:"っ",ltu:"っ",fa:"ふぁ",fi:"ふぃ",fe:"ふぇ",fo:"ふぉ",ja:"じゃ",ju:"じゅ",je:"じぇ",jo:"じょ",sha:"しゃ",shu:"しゅ",she:"しぇ",sho:"しょ",cha:"ちゃ",chu:"ちゅ",che:"ちぇ",cho:"ちょ",tya:"ちゃ",tyu:"ちゅ",tyo:"ちょ",cya:"ちゃ",cyu:"ちゅ",cyo:"ちょ",dya:"ぢゃ",dyu:"ぢゅ",dyo:"ぢょ",thi:"てぃ",dhi:"でぃ","-":"ー"};
+  ["k","g","s","z","n","h","b","p","m","r"].forEach(function(c){ var b=RK[c+"i"]; RK[c+"ya"]=b+"ゃ"; RK[c+"yu"]=b+"ゅ"; RK[c+"yo"]=b+"ょ"; });
+  function romaKana(str,fin){
+    var out="", i=0, s=str;
+    while(i<s.length){
+      var ch=s.charAt(i).toLowerCase();
+      if(!/[a-z'\-]/.test(ch)){ out+=s.charAt(i); i++; continue; }
+      var done=false;
+      for(var L=3;L>=1;L--){
+        var seg=s.substr(i,L).toLowerCase();
+        if(seg.length===L&&RK[seg]){ out+=RK[seg]; i+=L; done=true; break; }
+      }
+      if(done) continue;
+      var nx=(s.charAt(i+1)||"").toLowerCase();
+      if(ch==="n"&&nx==="n"){
+        var n3=(s.charAt(i+2)||"").toLowerCase();
+        if(/[aiueoy]/.test(n3)){ out+="ん"; i+=1; continue; }
+        if(n3||fin){ out+="ん"; i+=2; continue; }
+        out+=s.substr(i); break;
+      }
+      if(ch==="n"&&nx&&/[^aiueoy'n]/.test(nx)&&/[a-z\-]/.test(nx)){ out+="ん"; i++; continue; }
+      if(nx===ch&&/[bcdfghjklmpqrstvwxyz]/.test(ch)){ out+="っ"; i++; continue; }
+      if(fin&&ch==="n"&&!nx){ out+="ん"; i++; continue; }
+      if(!nx||/[a-z]/.test(nx)&&i+3>=s.length){ out+=s.substr(i); break; } // 入力途中
+      out+=s.charAt(i); i++;
+    }
+    return out;
   }
 
   // 50音行判定（ひらがな・カタカナ両対応）
@@ -930,6 +960,16 @@ var APP = (function(){
       render();
     },
     setField: function(key,val){ form[key]=val; },
+    kanaInput: function(el,key,ev,fin){
+      if(ev&&ev.isComposing){ form[key]=el.value; return; }
+      var v=el.value, nv=romaKana(v,!!fin);
+      if(nv!==v){ el.value=nv; try{el.setSelectionRange(nv.length,nv.length);}catch(e){} }
+      var prev=form[key]; form[key]=nv;
+      // お客様名がひらがなだけなら、ふりがなにも同じ内容を入れる
+      if(key==="customer"&&/^[ぁ-んー\s　]*$/.test(nv)&&(!form.furigana||form.furigana===prev||nv.indexOf(form.furigana)===0)){
+        form.furigana=nv; var fi=document.getElementById("f-furigana"); if(fi) fi.value=nv;
+      }
+    },
     setPaid: function(v){ soundClick(); form.paid=!!v; focusNext=v?"p-yes":"p-no"; render(); },
     setCatTab: function(c,fromUser){ soundClick(); catTab=c; if(fromUser) focusNext="q-0"; render(); },
     // 数量を直接入力（再描画せず、種類タブの件数だけ更新）
@@ -1005,7 +1045,7 @@ var APP = (function(){
     setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); },
     clearForm: function(){
       soundClick();
-      editingId=null; focusNext="f-slip";
+      editingId=null; focusNext="f-customer";
       form=emptyForm();
       render();
     },
@@ -1025,7 +1065,7 @@ var APP = (function(){
     },
     reload: function(){ soundClick(); loadAll(true); },
     print: function(){ soundClick(); window.print(); },
-    init: function(){ loadAll(); },
+    init: function(){ focusNext="f-customer"; loadAll(); },
     addOrder: function(){
       if(!form.date){soundWarn();showToast("⚠ 受渡日を選択してください","warn");return;}
       var hasItems=Object.keys(P).some(function(cat){
@@ -1094,7 +1134,7 @@ var APP = (function(){
           orders.push(newOrder);
           soundSuccess();
           showToast("✅ No."+noFmt(newOrder.no)+" "+customerName+" 登録完了","ok");
-          form=emptyForm(); catTab="kagami"; focusNext="f-slip";
+          form=emptyForm(); catTab="kagami"; focusNext="f-customer";
           render();
         } else {
           showToast("⚠ "+(r.error||"登録失敗"),"warn"); render();
