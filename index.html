@@ -446,6 +446,8 @@ var APP = (function(){
   var amFilter="all"; // all | am（午前受取のみ）
   var gyouFilter="全部", printAllGyou=false, sortDir=-1; // 1=昇順 -1=降順
   var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
+  // 特注名の全角・半角を統一（数字・英字・記号・カッコ・空白を半角に、空白は1つに）
+  function normName(s){ s=String(s||""); try{ s=s.normalize("NFKC"); }catch(e){} return s.replace(/\s+/g," ").trim(); }
   function gyouOf(o){ var g=gyou(o.furigana); if(g==="他"&&o.customer) g=gyou(o.customer); return g; }
   function itemsText(o){
     var items=[];
@@ -455,7 +457,7 @@ var APP = (function(){
         if(v>0)items.push(P[cat].label.replace(/（.+）/,"")+' '+k+'×'+v);
       });
     });
-    (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(c.n+'×'+c.q);});
+    (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(normName(c.n)+'×'+c.q);});
     return items.join("、");
   }
   function printTable(arr,label){
@@ -684,7 +686,7 @@ var APP = (function(){
       });
       if(parts.length) rows.push('<div class="fs-row"><span class="fs-cat">'+P[cat].label+'</span>'+parts.join('、')+'</div>');
     });
-    var cp=form.custom.filter(function(c){return c.n&&c.q>0;}).map(function(c){return esc(c.n)+'×'+c.q;});
+    var cp=form.custom.filter(function(c){return c.n&&c.q>0;}).map(function(c){return esc(normName(c.n))+'×'+c.q;});
     if(cp.length) rows.push('<div class="fs-row"><span class="fs-cat">特注</span>'+cp.join('、')+'</div>');
     var t='<div class="fs-head">📋 入力中の注文内容</div>';
     if(!rows.length) return t+'<div class="fs-empty">まだ入力されていません</div>';
@@ -845,7 +847,7 @@ var APP = (function(){
             if(v>0)items.push(P[cat].label.replace(/（.+）/,"")+' '+k+'×'+v);
           });
         });
-        (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(c.n+'×'+c.q);});
+        (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(normName(c.n)+'×'+c.q);});
         h+='<div class="order-card">';
         h+='<div class="order-top"><div class="order-tags">';
         h+='<span class="tag-no">伝票No.'+noFmt(o.no)+'</span>';
@@ -902,7 +904,7 @@ var APP = (function(){
     });
     var customItems={};
     fil.forEach(function(o){
-      (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)customItems[c.n]=(customItems[c.n]||0)+c.q;});
+      (o.custom||[]).forEach(function(c){if(c.n&&c.q>0){var k=normName(c.n); customItems[k]=(customItems[k]||0)+c.q;}});
     });
     // カテゴリ別の升合計
     var kagamiShou=det.kagami.reduce(function(a,d){return a+d.gouTotal;},0)/10;
@@ -965,7 +967,7 @@ var APP = (function(){
       h+='</div>';
     });
 
-    var ck=Object.keys(customItems);
+    var ck=Object.keys(customItems).sort(function(a,b){return a.localeCompare(b,"ja");});
     if(ck.length>0){
       h+='<div class="sum-section sum-section-custom">';
       h+='<div class="sum-section-head"><span class="sum-section-name">特注・別注品</span></div>';
@@ -1129,6 +1131,7 @@ var APP = (function(){
       })||form.custom.some(function(c){return c.n&&c.q>0;});
       if(!hasItems){soundWarn();showToast("⚠ 餅の種類と数量を入力してください","warn");return;}
       if(form.date==="12/31") form.am=true;
+      form.custom.forEach(function(c){ c.n=normName(c.n); });
 
       if(editingId!==null){
         // === 編集モード：既存注文を更新 ===
