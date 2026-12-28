@@ -240,6 +240,12 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
 .print-title{display:none}
 .print-only{display:none}
+.form-sum{margin:8px 0 4px;border:2px solid #292524;border-radius:10px;padding:8px 12px;background:#fffbeb}
+.fs-head{font-size:12px;font-weight:800;color:#57534e;margin-bottom:4px}
+.fs-row{font-size:15px;font-weight:700;color:#000;padding:2px 0}
+.fs-cat{display:inline-block;min-width:118px;font-size:13px;color:#991b1b;font-weight:800;margin-right:6px}
+.fs-total{margin-top:4px;padding-top:4px;border-top:1px dashed #a8a29e;font-size:15px;font-weight:900;color:#991b1b;text-align:right}
+.fs-empty{font-size:13px;color:#a8a29e}
 .gyou-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0;border-bottom:3px solid #991b1b}
 .gyou-tab{flex:1;min-width:56px;padding:9px 2px 7px;border-radius:8px 8px 0 0;font-size:15px;font-weight:800;border:2px solid #d6d3d1;border-bottom:none;background:#fafaf9;color:#57534e;cursor:pointer;line-height:1.1}
 .gyou-tab small{display:block;font-size:10px;font-weight:600;color:#a8a29e;margin-top:2px}
@@ -586,6 +592,7 @@ var APP = (function(){
       h+='</div>';
     }
     h+='</div>';
+    h+='<div class="form-sum" id="form-sum">'+formSumHtml()+'</div>';
     h+='<div class="row"><div class="col" style="flex:0 0 auto;min-width:0"><label>入金</label><div class="paid-btns"><button id="p-no" class="paid-btn no'+(!form.paid?" active":"")+'" onclick="APP.setPaid(false)">未入金</button><button id="p-yes" class="paid-btn yes'+(form.paid?" active":"")+'" onclick="APP.setPaid(true)">入金済</button></div></div></div>';
     h+='<div class="btn-row">';
     if(isEdit){
@@ -654,6 +661,25 @@ var APP = (function(){
     }
     return out;
   }
+
+  // 入力中の注文内容（餅欄の下に表示）
+  function formSumHtml(){
+    var rows=[], g=0;
+    Object.keys(P).forEach(function(cat){
+      var parts=[];
+      P[cat].sizes.forEach(function(s){
+        var v=(form.items[cat]||{})[s.l]||0;
+        if(v>0){ parts.push(s.l+'×'+v); g+=v*s.g; }
+      });
+      if(parts.length) rows.push('<div class="fs-row"><span class="fs-cat">'+P[cat].label+'</span>'+parts.join('、')+'</div>');
+    });
+    var cp=form.custom.filter(function(c){return c.n&&c.q>0;}).map(function(c){return esc(c.n)+'×'+c.q;});
+    if(cp.length) rows.push('<div class="fs-row"><span class="fs-cat">特注</span>'+cp.join('、')+'</div>');
+    var t='<div class="fs-head">📋 入力中の注文内容</div>';
+    if(!rows.length) return t+'<div class="fs-empty">まだ入力されていません</div>';
+    return t+rows.join('')+'<div class="fs-total">合計 '+(g/10).toFixed(1)+'升（'+g+'合）</div>';
+  }
+  function updFormSum(){ var e=document.getElementById("form-sum"); if(e) e.innerHTML=formSumHtml(); }
 
   // 50音行判定（ひらがな・カタカナ両対応）
   function gyou(furi){
@@ -977,6 +1003,7 @@ var APP = (function(){
       form.items[cat][label]=Math.max(0,parseInt(v)||0);
       var cnt=0; Object.keys(form.items[cat]).forEach(function(k){cnt+=form.items[cat][k]||0;});
       var b=document.getElementById("cb-"+cat); if(b){ b.textContent=cnt; b.style.display=cnt>0?"":"none"; }
+      updFormSum();
     },
     // 数量欄でEnter → 次の種類のタブへ（最後なら住所へ）
     qtyKey: function(e,nextCat){
@@ -1041,8 +1068,8 @@ var APP = (function(){
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
     setSearch: function(v){ search=v; render(); },
     setSort: function(k){ soundClick(); if(sortBy===k){ sortDir=-sortDir; } else { sortBy=k; sortDir=1; } render(); },
-    setCustomName: function(i,v){ form.custom[i].n=v; },
-    setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); },
+    setCustomName: function(i,v){ form.custom[i].n=v; updFormSum(); },
+    setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); updFormSum(); },
     clearForm: function(){
       soundClick();
       editingId=null; focusNext="f-customer";
