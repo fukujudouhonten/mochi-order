@@ -144,7 +144,10 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .tag-paid.yes{background:#15803d;color:#fff}
 .tag-paid.no{background:#fff;color:#b91c1c;border:2px solid #b91c1c}
 .tag-slip{font-family:monospace;font-size:12px;background:#1e3a8a;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700}
-.field-slip{font-family:monospace;font-size:16px !important;letter-spacing:1px}
+.field-slip{font-family:monospace;font-size:22px !important;font-weight:800;letter-spacing:2px;border:3px solid #1e3a8a !important;background:#eff6ff !important;color:#1e3a8a}
+.no-col{flex:0 0 240px;min-width:190px}
+.no-lbl{font-size:14px !important;color:#1e3a8a !important;font-weight:900}
+.no-sub{display:inline;margin-left:4px;font-size:10px;color:#64748b;font-weight:600}
 .date-note{display:block;font-size:10px;font-weight:700;opacity:.85}
 .sec-label{font-size:12px;font-weight:700;color:#292524;margin:8px 0 2px}
 .sec-hint{font-size:10px;font-weight:400;color:#a8a29e}
@@ -539,17 +542,17 @@ var APP = (function(){
     }
     var nk="onkeydown=\"APP.nextOnEnter(event,'";  // Enterで次の欄へ
     // ① お客様情報（任意）：お客様名 → 電話番号 → ふりがな
-    h+='<div class="sec-label" style="margin-top:10px">①お客様情報 <span class="sec-hint">（任意・入力しなくても登録できます）</span></div>';
-    h+='<div class="row">';
+    h+='<div class="sec-label" style="margin-top:10px">①お客様・伝票No. <span class="sec-hint">（どれも空欄で登録できます）</span></div>';
+    h+='<div class="row" style="align-items:flex-end">';
     h+='<div class="col"><label>お客様名</label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.kanaInput(this,\'customer\',event)" onblur="APP.kanaInput(this,\'customer\',null,true)" '+nk+'f-phone\')"></div>';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-furigana\')"></div>';
-    h+='<div class="col"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.kanaInput(this,\'furigana\',event)" onblur="APP.kanaInput(this,\'furigana\',null,true)" '+nk+'f-no\')"></div>';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-no\')"></div>';
+    h+='<div class="col no-col"><label class="no-lbl">伝票No.<span class="no-sub">（空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'f-furigana\')"><div id="no-warn" class="no-warn">'+noWarnText()+'</div></div>';
     h+='</div>';
     // ② 伝票No. → ③ 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
     h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
-    h+='<div class="col" style="flex:0 0 220px;min-width:170px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（＝管理No.・空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'d-'+di+'\')"><div id="no-warn" class="no-warn">'+noWarnText()+'</div></div>';
-    h+='<div class="col"><label>③受渡日<span class="req">*</span></label><div class="date-btns">';
+    h+='<div class="col" style="flex:0 0 220px;min-width:170px"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.kanaInput(this,\'furigana\',event)" onblur="APP.kanaInput(this,\'furigana\',null,true)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col"><label>②受渡日<span class="req">*</span></label><div class="date-btns">';
     DATES.forEach(function(d,k){
       h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
     });
