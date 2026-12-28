@@ -69,6 +69,20 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .cat-tab.active.cat-tab-kagami{border-color:#991b1b;color:#991b1b}
 .cat-tab.active.cat-tab-komochi{border-color:#166534;color:#166534}
 .cat-tab.active.cat-tab-komochiKo{border-color:#1e40af;color:#1e40af}
+.cat-tab.active.cat-tab-namako{border-color:#0f766e;color:#0f766e}
+.cat-card.cat-namako{border-color:#0f766e;background:linear-gradient(180deg,#f0fdfa,#fff)}
+.sum-section-namako{border-color:#0f766e}
+.sum-section-namako .sum-section-head{background:#0f766e}
+.sum-section-namako .sum-section-total{color:#0f766e}
+.cat-shou-namako{border-color:#0f766e;box-shadow:0 4px 0 #0f766e,0 5px 10px rgba(15,118,110,0.2);background:linear-gradient(180deg,#fff,#f0fdfa)}
+.cat-shou-namako .cat-shou-label,.cat-shou-namako .cat-shou-val{color:#0f766e}
+.cat-tab.active.cat-tab-anmochi{border-color:#7c2d12;color:#7c2d12}
+.cat-card.cat-anmochi{border-color:#7c2d12;background:linear-gradient(180deg,#fff7ed,#fff)}
+.sum-section-anmochi{border-color:#7c2d12}
+.sum-section-anmochi .sum-section-head{background:#7c2d12}
+.sum-section-anmochi .sum-section-total{color:#7c2d12}
+.cat-shou-anmochi{border-color:#7c2d12;box-shadow:0 4px 0 #7c2d12,0 5px 10px rgba(124,45,18,0.2);background:linear-gradient(180deg,#fff,#fff7ed)}
+.cat-shou-anmochi .cat-shou-label,.cat-shou-anmochi .cat-shou-val{color:#7c2d12}
 .cat-tab.active.cat-tab-sanpou{border-color:#92400e;color:#92400e}
 .cat-tab.active.cat-tab-custom{border-color:#6b21a8;color:#6b21a8}
 .cat-tab-label{white-space:nowrap}
@@ -198,7 +212,7 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .sum-stat-main .sum-stat-val{color:#991b1b}
 
 /* カテゴリ別升合計（強調） */
-.cat-shou-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.cat-shou-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
 .cat-shou{border:3px solid #292524;border-radius:10px;padding:14px 10px;text-align:center;background:#fff;box-shadow:0 4px 0 #292524,0 5px 10px rgba(0,0,0,0.1);position:relative}
 .cat-shou-label{font-size:13px;font-weight:800;color:#000;margin-bottom:4px;letter-spacing:1px}
 .cat-shou-val{font-size:30px;font-weight:900;color:#000;line-height:1}
@@ -391,10 +405,12 @@ var APP = (function(){
     setTimeout(function(){beep(300,0.15,0.15,"square");},130);
   }
   var P={
-    komochi:{label:"小餅（升・合）",sizes:[{l:"1升",g:10,hl:1},{l:"2升",g:20},{l:"8合",g:8},{l:"5合",g:5},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"4合",g:4,hide:1},{l:"6合",g:6,hide:1},{l:"7合",g:7,hide:1},{l:"9合",g:9,hide:1}]},
+    komochi:{label:"小餅（升・合）",sizes:[{l:"1升",g:10,hl:1},{l:"2升",g:20},{l:"8合",g:8},{l:"5合",g:5},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"1升 50個取",g:10},{l:"1升 60個取",g:10},{l:"5合 50個取",g:5},{l:"5合 60個取",g:5},{l:"4合",g:4,hide:1},{l:"6合",g:6,hide:1},{l:"7合",g:7,hide:1},{l:"9合",g:9,hide:1}]},
     kagami:{label:"お鏡餅",sizes:[{l:"1升",g:10,hl:1},{l:"8合",g:8},{l:"7合",g:7},{l:"6合",g:6},{l:"5合",g:5,hl:1},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"1升5合",g:15},{l:"2升",g:20},{l:"3升",g:30},{l:"5升",g:50}]},
     komochiKo:{label:"小餅（個数）",sizes:[{l:"1個",g:0.25},{l:"5個",g:1.25},{l:"10個",g:2.5},{l:"20個",g:5},{l:"30個",g:7.5},{l:"40個",g:10}]},
-    sanpou:{label:"三宝鏡",sizes:[{l:"1合",g:1},{l:"1合5勺",g:1.5},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"1升",g:10},{l:"1升5合",g:15},{l:"2升",g:20}]}
+    sanpou:{label:"三宝鏡",sizes:[{l:"1合",g:1},{l:"1合5勺",g:1.5},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"1升",g:10},{l:"1升5合",g:15},{l:"2升",g:20}]},
+    namako:{label:"なまこ餅",sizes:[{l:"2合棒 えび",g:2},{l:"2合棒 のり",g:2},{l:"2合棒 豆",g:2},{l:"2合棒 うる",g:2},{l:"3合棒 えび",g:3},{l:"3合棒 のり",g:3},{l:"3合棒 豆",g:3},{l:"3合棒 うる",g:3},{l:"5合棒 えび",g:5},{l:"5合棒 のり",g:5},{l:"5合棒 豆",g:5},{l:"5合棒 うる",g:5}]},
+    anmochi:{label:"あんもち",sizes:[{l:"白",g:0},{l:"よもぎ",g:0}]}
   };
   var DATES=["12/28","12/29","12/30","12/31"];
   // ===== GAS API設定 =====
@@ -788,7 +804,7 @@ var APP = (function(){
 
     var h='<div class="screen-only"><div class="row" style="align-items:center">';
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
-    h+='<input type="text" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
+    h+='<input type="text" id="search-in" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value,event)" oncompositionend="APP.setSearch(this.value)"></div>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
     h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取'+(dateFilter==="12/30"?'＋12/31分':'のみ')+'</button></div>';
     h+='<div class="date-btns">';
@@ -932,6 +948,8 @@ var APP = (function(){
                     +det.komochiKo.reduce(function(a,d){return a+d.gouTotal;},0);
     var komochiAllShou=komochiAllGou/10;
     var sanpouShou=det.sanpou.reduce(function(a,d){return a+d.gouTotal;},0)/10;
+    var namakoShou=(det.namako||[]).reduce(function(a,d){return a+d.gouTotal;},0)/10;
+    var anmochiCnt=fil.reduce(function(a,o){var it=(o.items&&o.items.anmochi)||{}; return a+(it["白"]||0)+(it["よもぎ"]||0);},0);
     var totalShou=totalGou/10, riceKg=+(totalGou*R).toFixed(1);
 
     var h='<div class="row" style="align-items:center;margin-bottom:10px">';
@@ -961,6 +979,12 @@ var APP = (function(){
     if(komochiAllShou>0){
       h+='<div class="cat-shou cat-shou-komochi"><div class="cat-shou-label">小餅（合計）</div><div class="cat-shou-val">'+komochiAllShou.toFixed(1)+'<small>升</small></div></div>';
     }
+    if(namakoShou>0){
+      h+='<div class="cat-shou cat-shou-namako"><div class="cat-shou-label">なまこ餅</div><div class="cat-shou-val">'+namakoShou.toFixed(1)+'<small>升</small></div></div>';
+    }
+    if(anmochiCnt>0){
+      h+='<div class="cat-shou cat-shou-anmochi"><div class="cat-shou-label">あんもち</div><div class="cat-shou-val">'+anmochiCnt+'<small>個</small></div></div>';
+    }
     if(sanpouShou>0){
       h+='<div class="cat-shou cat-shou-sanpou"><div class="cat-shou-label">三宝鏡</div><div class="cat-shou-val">'+sanpouShou.toFixed(1)+'<small>升</small></div></div>';
     }
@@ -975,14 +999,16 @@ var APP = (function(){
       h+='<div class="sum-section sum-section-'+cat+'">';
       h+='<div class="sum-section-head">';
       h+='<span class="sum-section-name">'+P[cat].label+'</span>';
-      h+='<span class="sum-section-total">'+catShou.toFixed(1)+' 升</span>';
+      var cnoG=P[cat].sizes.every(function(s){return !s.g;}); // あんもち等：個数のみ
+      var cntAll=det[cat].reduce(function(a,d){return a+d.count;},0);
+      h+='<span class="sum-section-total">'+(cnoG?cntAll+' 個':catShou.toFixed(1)+' 升')+'</span>';
       h+='</div>';
       h+='<table class="sum-table"><thead><tr><th>サイズ</th><th>数量</th><th>升換算</th><th>餅米(kg)</th></tr></thead><tbody>';
       det[cat].forEach(function(d){
-        h+='<tr><td>'+d.label+'</td><td>'+d.count+'</td><td>'+(d.gouTotal/10).toFixed(1)+'升</td><td>'+(d.gouTotal*R).toFixed(2)+'</td></tr>';
+        h+='<tr><td>'+d.label+'</td><td>'+d.count+'</td><td>'+(cnoG?'－':(d.gouTotal/10).toFixed(1)+'升')+'</td><td>'+(cnoG?'－':(d.gouTotal*R).toFixed(2))+'</td></tr>';
       });
       var total=det[cat].reduce(function(a,d){return a+d.count;},0);
-      h+='<tr class="subtotal"><td>小計</td><td>'+total+'</td><td>'+catShou.toFixed(1)+'升</td><td>'+(catGou*R).toFixed(2)+'</td></tr>';
+      h+='<tr class="subtotal"><td>小計</td><td>'+total+'</td><td>'+(cnoG?'－':catShou.toFixed(1)+'升')+'</td><td>'+(cnoG?'－':(catGou*R).toFixed(2))+'</td></tr>';
       h+='</tbody></table>';
       h+='</div>';
     });
@@ -1117,7 +1143,12 @@ var APP = (function(){
     setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
     setGyou: function(g){ soundClick(); gyouFilter=g; if(g==="全部"){ sortBy="no"; sortDir=-1; } else { sortBy="furigana"; sortDir=1; } render(); window.scrollTo(0,0); },
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
-    setSearch: function(v){ search=v; render(); },
+    setSearch: function(v,ev){
+      if(ev&&ev.isComposing) return; // 日本語変換中は確定まで待つ
+      search=v; render();
+      var s=document.getElementById("search-in");
+      if(s){ s.focus(); try{ s.setSelectionRange(s.value.length,s.value.length); }catch(e){} }
+    },
     setSort: function(k){ soundClick(); if(sortBy===k){ sortDir=-sortDir; } else { sortBy=k; sortDir=1; } render(); },
     setCustomName: function(i,v){ form.custom[i].n=v; updFormSum(); },
     setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); updFormSum(); },
