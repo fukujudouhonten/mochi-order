@@ -280,6 +280,13 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
 .print-title{display:none}
 .print-only{display:none}
+.year-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;padding:6px 8px;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:10px}
+.year-lbl{font-size:12px;font-weight:800;color:#57534e;margin-right:2px}
+.year-btn{padding:6px 12px;border:1px solid #d6d3d1;background:#fff;border-radius:8px;font-size:12px;font-weight:700;color:#44403c;cursor:pointer}
+.year-btn.active{background:#44403c;color:#fff;border-color:#44403c}
+.year-tool{padding:6px 12px;border:1px solid #a8a29e;background:#fff;border-radius:8px;font-size:12px;font-weight:700;color:#1c1917;cursor:pointer}
+.year-arc{border-color:#b45309;color:#92400e;background:#fffbeb}
+.ro-note{margin:-4px 0 10px;padding:6px 10px;border-radius:8px;background:#eef2f7;color:#1e3a5f;font-size:12px;font-weight:700}
 .no-warn{font-size:12px;font-weight:800;color:#dc2626;min-height:0;margin-top:2px}
 .form-sum{margin:8px 0 4px;border:2px solid #292524;border-radius:10px;padding:8px 12px;background:#fffbeb}
 .fs-head{font-size:12px;font-weight:800;color:#57534e;margin-bottom:4px}
@@ -315,7 +322,7 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 @page{size:A4 portrait;margin:10mm}
 @media print{
   .print-only{display:block !important}
-  .screen-only,.gyou-tabs,.list-print-bar{display:none !important}
+  .screen-only,.gyou-tabs,.list-print-bar,.year-bar,.ro-note{display:none !important}
   .sum-grid{grid-template-columns:1fr 1fr;gap:6px}
   .sum-stats{gap:6px;margin-bottom:6px}
   .sum-stat{padding:6px;box-shadow:none}
@@ -432,7 +439,9 @@ var APP = (function(){
   var DATES=["12/28","12/29","12/30","12/31"];
   // ===== GAS API設定 =====
   var GAS_URL="https://script.google.com/macros/s/AKfycbzsxwKMe6Y3OFAnGhygc2IpP3RmWxJRY9rw1cmST7ljghu9ZJDJeifdyrtJAomshu3cFQ/exec";
-  var orders=[];
+  var orders=[];      // 今年度（受付中）の注文
+  var allOrders=[];   // 保存済み年度も含む全注文
+  var viewYear="now"; // 表示中の年度（now=今年度）
   var staffList=["臼井","パート"];
   var isLoading=true;
   var isSyncing=false;
@@ -461,7 +470,7 @@ var APP = (function(){
       api("listStaff")
     ]).then(function(results){
       var r1=results[0], r2=results[1];
-      if(r1.ok) orders=normAm(r1.orders||[]);
+      if(r1.ok) setOrders(r1.orders||[]);
       if(r2.ok) staffList=r2.staff||["臼井","パート"];
       isLoading=false; isSyncing=false;
       render();
@@ -518,7 +527,7 @@ var APP = (function(){
     var un=arr.filter(function(o){return !o.paid;}).length;
     var am=arr.filter(function(o){return o.am;}).length;
     var t='<div class="pt-page">';
-    t+='<div class="pt-head"><span>正月餅 注文一覧　'+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amLabel()?"・"+amLabel():"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
+    t+='<div class="pt-head"><span>正月餅 注文一覧　'+(readOnly()?viewYear+'年度　':'')+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amLabel()?"・"+amLabel():"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
     t+='<div class="pt-sum">'+arr.length+'件　合計 '+(g/10).toFixed(1)+'升'+(am?'　☀午前 '+am+'件':'')+'　未入金 '+un+'件</div>';
     t+='<table class="pt"><thead><tr><th class="c-no">伝票No.</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-name">お名前</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
     arr.forEach(function(o){
@@ -756,6 +765,29 @@ var APP = (function(){
   }
   // 12/31は午前のみ営業：自動で午前受取扱い
   function normAm(list){ list.forEach(function(o){ if(o.date==="12/31") o.am=true; }); return list; }
+  // 年度保存：保存した注文には fy（年度）が付く。fyが無いものが今年度の受付分
+  function runSeq(tasks){ // 3件ずつ並行で実行
+    var res=new Array(tasks.length), i=0;
+    function worker(){ if(i>=tasks.length) return Promise.resolve(); var k=i++; return tasks[k]().then(function(r){res[k]=r;},function(){res[k]=null;}).then(worker); }
+    return Promise.all([worker(),worker(),worker()]).then(function(){return res;});
+  }
+  function setOrders(list){ allOrders=normAm(list); orders=allOrders.filter(function(o){return !o.fy;}); }
+  function archivedYears(){ var m={}; allOrders.forEach(function(o){ if(o.fy) m[o.fy]=1; }); return Object.keys(m).map(Number).sort(function(a,b){return b-a;}); }
+  function viewOrders(){ return viewYear==="now"?orders:allOrders.filter(function(o){return String(o.fy)===String(viewYear);}); }
+  function readOnly(){ return viewYear!=="now"; }
+  function seasonYear(){ var d=new Date(); return d.getMonth()>=5?d.getFullYear():d.getFullYear()-1; }
+  function yearBar(withArchive){
+    var ys=archivedYears();
+    var h='<div class="year-bar"><span class="year-lbl">年度</span>';
+    h+='<button class="year-btn'+(viewYear==="now"?" active":"")+'" onclick="APP.setYear(\'now\')">今年度（受付中）</button>';
+    ys.forEach(function(y){ h+='<button class="year-btn'+(String(viewYear)===String(y)?" active":"")+'" onclick="APP.setYear('+y+')">'+y+'年度</button>'; });
+    h+='<span style="flex:1"></span>';
+    h+='<button class="year-tool" onclick="APP.exportCsv()">📥 Excelで保存</button>';
+    if(withArchive&&viewYear==="now"&&orders.length>0) h+='<button class="year-tool year-arc" onclick="APP.archiveYear()">📦 年度保存して空にする</button>';
+    h+='</div>';
+    if(readOnly()) h+='<div class="ro-note">📚 '+viewYear+'年度の保存データを表示中です（見るだけ・編集はできません）</div>';
+    return h;
+  }
   function noWarnText(){
     if(!(form.no>0)) return "";
     var d=orders.filter(function(o){return o.no===form.no&&o.id!==editingId;})[0];
@@ -805,7 +837,7 @@ var APP = (function(){
   }
 
   function renderList(el){
-    var fil=orders.filter(function(o){
+    var fil=viewOrders().filter(function(o){
       return matchFilter(o);
     }).filter(function(o){
       if(!search)return true;
@@ -828,7 +860,7 @@ var APP = (function(){
     baseFil.forEach(function(o){gCount[gyouOf(o)]++;});
     if(gyouFilter!=="全部") fil=baseFil.filter(function(o){return gyouOf(o)===gyouFilter;});
 
-    var h='<div class="screen-only"><div class="row" style="align-items:center">';
+    var h='<div class="screen-only">'+yearBar(true)+'<div class="row" style="align-items:center">';
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
     h+='<input type="text" id="search-in" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value,event)" oncompositionend="APP.setSearch(this.value)"></div>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
@@ -886,7 +918,7 @@ var APP = (function(){
     });
     h+='</div>';
     h+='<div><span style="font-size:11px;color:#a8a29e">'+fil.length+'件</span>';
-    if(orders.length>0) h+='<button class="clear-all" onclick="APP.clearAll()" style="margin-left:12px">全削除</button>';
+    if(!readOnly()&&orders.length>0) h+='<button class="clear-all" onclick="APP.clearAll()" style="margin-left:12px">全削除</button>';
     h+='</div></div>';
 
     if(fil.length===0){
@@ -915,14 +947,17 @@ var APP = (function(){
         h+='<span class="tag-no">伝票No.'+noFmt(o.no)+'</span>';
         h+='<span class="tag-date">'+o.date+'</span>';
         if(o.am) h+='<span class="tag-am">☀午前</span>';
-        h+='<button class="tag-paid '+(o.paid?"yes":"no")+'" onclick="APP.togglePaid('+o.id+')" title="タップで切替">'+(o.paid?"入金済":"未入金")+'</button>';
+        if(readOnly()) h+='<span class="tag-paid '+(o.paid?"yes":"no")+'">'+(o.paid?"入金済":"未入金")+'</span>';
+        else h+='<button class="tag-paid '+(o.paid?"yes":"no")+'" onclick="APP.togglePaid('+o.id+')" title="タップで切替">'+(o.paid?"入金済":"未入金")+'</button>';
         h+='<span class="order-name">'+(o.customer?esc(o.customer):'<span style="color:#a8a29e;font-weight:400">（名前なし）</span>')+'</span>';
         if(o.furigana) h+='<span class="order-furi">（'+esc(o.furigana)+'）</span>';
         h+='</div>';
-        h+='<div class="card-actions">';
-        h+='<button class="edit-btn" onclick="APP.editOrder('+o.id+')" title="編集">✏️ 編集</button>';
-        h+='<button class="del-btn" onclick="APP.delOrder('+o.id+')" title="削除">×</button>';
-        h+='</div>';
+        if(!readOnly()){
+          h+='<div class="card-actions">';
+          h+='<button class="edit-btn" onclick="APP.editOrder('+o.id+')" title="編集">✏️ 編集</button>';
+          h+='<button class="del-btn" onclick="APP.delOrder('+o.id+')" title="削除">×</button>';
+          h+='</div>';
+        }
         h+='</div>';
         h+='<div class="order-meta">';
         if(o.phone) h+='📞 '+esc(o.phone);
@@ -950,7 +985,7 @@ var APP = (function(){
   }
 
   function renderSummary(el){
-    var fil=orders.filter(function(o){return matchFilter(o);});
+    var fil=viewOrders().filter(function(o){return matchFilter(o);});
     var det={};
     var totalGou=0, totalKo=0;
     Object.keys(P).forEach(function(cat){
@@ -978,7 +1013,7 @@ var APP = (function(){
     var anmochiCnt=fil.reduce(function(a,o){var it=(o.items&&o.items.anmochi)||{}; return a+(it["白"]||0)+(it["よもぎ"]||0);},0);
     var totalShou=totalGou/10, riceKg=+(totalGou*R).toFixed(1);
 
-    var h='<div class="row" style="align-items:center;margin-bottom:10px">';
+    var h=yearBar(false)+'<div class="row" style="align-items:center;margin-bottom:10px">';
     h+='<div class="date-btns" style="flex:1">';
     ["全日"].concat(DATES).forEach(function(d){
       h+='<button class="date-btn'+(dateFilter===d?" active":"")+'" style="padding:6px 14px;font-size:12px" onclick="APP.setDateFilter(\''+d+'\')">'+d+'</button>';
@@ -988,7 +1023,7 @@ var APP = (function(){
     h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取'+(dateFilter==="12/30"?'＋12/31分':'のみ')+'</button></div>';
     h+='<button class="print-btn" onclick="APP.print()">🖨 印刷</button>';
     h+='</div>';
-    h+='<div class="print-title">福壽堂本店 正月餅 製造指示書　'+(dateFilter==="全日"?"全日分":dateFilter+"受渡分")+(amLabel()?"（"+amLabel()+"）":"")+'　（'+new Date().toLocaleString("ja-JP")+' 時点）</div>';
+    h+='<div class="print-title">福壽堂本店 正月餅 製造指示書　'+(readOnly()?viewYear+'年度　':'')+(dateFilter==="全日"?"全日分":dateFilter+"受渡分")+(amLabel()?"（"+amLabel()+"）":"")+'　（'+new Date().toLocaleString("ja-JP")+' 時点）</div>';
 
     // 上部サマリーカード
     h+='<div class="sum-stats">';
@@ -1169,6 +1204,41 @@ var APP = (function(){
     setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
     setGyou: function(g){ soundClick(); gyouFilter=g; if(g==="全部"){ sortBy="no"; sortDir=-1; } else { sortBy="furigana"; sortDir=1; } render(); window.scrollTo(0,0); },
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
+    setYear: function(y){ soundClick(); viewYear=y; gyouFilter="全部"; render(); window.scrollTo(0,0); },
+    exportCsv: function(){
+      var list=viewOrders().slice().sort(function(a,b){return (a.no||0)-(b.no||0);});
+      if(!list.length){ showToast("保存する注文がありません","warn"); return; }
+      var rows=[["伝票No.","受渡日","午前受取","入金","お客様名","ふりがな","電話番号","住所","備考","品目","合計(合)","合計(升)"]];
+      list.forEach(function(o){
+        var g=orderGou(o);
+        rows.push([o.no,o.date||"",o.am?"午前":"",o.paid?"入金済":"未入金",o.customer||"",o.furigana||"",o.phone||"",o.address||"",o.note||"",itemsText(o),g,(g/10).toFixed(1)]);
+      });
+      var csv="\uFEFF"+rows.map(function(r){return r.map(function(v){v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",");}).join("\r\n");
+      var name="正月餅注文_"+(viewYear==="now"?seasonYear()+"年度_受付中":viewYear+"年度")+".csv";
+      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=name;
+      document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},1000);
+      showToast("📥 "+name+" を保存しました","ok");
+    },
+    archiveYear: function(){
+      var Y=seasonYear();
+      var ys=prompt("今の注文 "+orders.length+" 件を年度別に保存し、受付画面を空にします。\n保存する年度を確認してください（数字）","" +Y);
+      if(ys===null) return;
+      Y=parseInt(String(ys).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}),10);
+      if(!(Y>2000&&Y<2100)){ showToast("⚠ 年度を数字で入力してください","warn"); return; }
+      if(!confirm(Y+"年度として "+orders.length+" 件を保存し、今年度の一覧を空にします。\n保存した注文は「"+Y+"年度」ボタンからいつでも見られます。\n実行しますか？")) return;
+      var targets=orders.slice(), done=0;
+      isSyncing=true; render();
+      runSeq(targets.map(function(o){ return function(){
+        var upd=Object.assign({},o,{fy:Y});
+        return api("update",{id:o.id,data:JSON.stringify(upd)}).then(function(r){ done++; var f=document.getElementById("footer"); if(f) f.textContent="年度保存中… "+done+"/"+targets.length; return r; });
+      };})).then(function(rs){
+        isSyncing=false;
+        var ng=rs.filter(function(x){return !(x&&x.ok);}).length;
+        loadAll();
+        if(ng) showToast("⚠ "+ng+"件の保存に失敗しました。もう一度「年度保存」を押してください","warn");
+        else { soundClick(); showToast("📦 "+Y+"年度として "+targets.length+" 件を保存しました","ok"); }
+      }).catch(function(){ isSyncing=false; showToast("⚠ 通信エラー。もう一度押してください（保存済みの分はそのままです）","warn"); loadAll(); });
+    },
     setSearch: function(v,ev){
       if(ev&&ev.isComposing) return; // 日本語変換中は確定まで待つ
       search=v; render();
@@ -1189,9 +1259,12 @@ var APP = (function(){
       var ans=prompt("本当に削除する場合は「削除」と入力してください");
       if(ans!=="削除"){ showToast("キャンセルしました","warn"); return; }
       isSyncing=true; render();
-      api("clear").then(function(r){
+      var hasArc=allOrders.some(function(o){return o.fy;});
+      var p=hasArc ? runSeq(orders.map(function(o){return function(){return api("delete",{id:o.id});};})).then(function(rs){return {ok:rs.every(function(x){return x&&x.ok;})};})
+                   : api("clear");
+      p.then(function(r){
         isSyncing=false;
-        if(r.ok){ orders=[]; render(); }
+        if(r.ok){ setOrders(allOrders.filter(function(o){return o.fy;})); render(); }
         else { showToast("⚠ 削除失敗","warn"); render(); }
       }).catch(function(e){
         isSyncing=false;
@@ -1259,7 +1332,7 @@ var APP = (function(){
       isSyncing=true; render();
       // 登録直前に最新データを取得してからNo.を採番（他端末との重複防止）
       api("list").then(function(r0){
-        if(r0.ok) orders=normAm(r0.orders||orders);
+        if(r0.ok) setOrders(r0.orders||allOrders);
         if(newOrder.no>0){
           var dn=orders.filter(function(o){return o.no===newOrder.no;})[0];
           if(dn) return {ok:false,dupNo:true,error:"伝票No."+noFmt(newOrder.no)+" は登録済みです"+(dn.customer?"（"+dn.customer+"様）":"")};
