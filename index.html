@@ -244,6 +244,7 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
 .print-title{display:none}
 .print-only{display:none}
+.no-warn{font-size:12px;font-weight:800;color:#dc2626;min-height:0;margin-top:2px}
 .form-sum{margin:8px 0 4px;border:2px solid #292524;border-radius:10px;padding:8px 12px;background:#fffbeb}
 .fs-head{font-size:12px;font-weight:800;color:#57534e;margin-bottom:4px}
 .fs-row{font-size:15px;font-weight:700;color:#000;padding:2px 0}
@@ -547,7 +548,7 @@ var APP = (function(){
     // ② 伝票No. → ③ 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
     h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
-    h+='<div class="col" style="flex:0 0 220px;min-width:170px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（＝管理No.・空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col" style="flex:0 0 220px;min-width:170px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（＝管理No.・空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'d-'+di+'\')"><div id="no-warn" class="no-warn">'+noWarnText()+'</div></div>';
     h+='<div class="col"><label>③受渡日<span class="req">*</span></label><div class="date-btns">';
     DATES.forEach(function(d,k){
       h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
@@ -685,6 +686,11 @@ var APP = (function(){
     var t='<div class="fs-head">📋 入力中の注文内容</div>';
     if(!rows.length) return t+'<div class="fs-empty">まだ入力されていません</div>';
     return t+rows.join('')+'<div class="fs-total">合計 '+(g/10).toFixed(1)+'升（'+g+'合）</div>';
+  }
+  function noWarnText(){
+    if(!(form.no>0)) return "";
+    var d=orders.filter(function(o){return o.no===form.no&&o.id!==editingId;})[0];
+    return d?"⚠ 伝票No."+noFmt(form.no)+" は登録済みです"+(d.customer?"（"+d.customer+"様）":""):"";
   }
   function updFormSum(){ var e=document.getElementById("form-sum"); if(e) e.innerHTML=formSumHtml(); }
 
@@ -995,6 +1001,7 @@ var APP = (function(){
     setNo: function(v){
       var d=String(v).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
       form.no=d?parseInt(d,10):0;
+      var w=document.getElementById("no-warn"); if(w) w.textContent=noWarnText();
       var b=document.getElementById("btn-reg"); if(b&&editingId!==null) b.textContent="💾 変更を保存（伝票No."+noFmt(form.no)+"）";
     },
     noFromSlip: function(){
