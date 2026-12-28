@@ -423,7 +423,7 @@ var APP = (function(){
       api("listStaff")
     ]).then(function(results){
       var r1=results[0], r2=results[1];
-      if(r1.ok) orders=r1.orders||[];
+      if(r1.ok) orders=normAm(r1.orders||[]);
       if(r2.ok) staffList=r2.staff||["臼井","パート"];
       isLoading=false; isSyncing=false;
       render();
@@ -687,6 +687,8 @@ var APP = (function(){
     if(!rows.length) return t+'<div class="fs-empty">まだ入力されていません</div>';
     return t+rows.join('')+'<div class="fs-total">合計 '+(g/10).toFixed(1)+'升（'+g+'合）</div>';
   }
+  // 12/31は午前のみ営業：自動で午前受取扱い
+  function normAm(list){ list.forEach(function(o){ if(o.date==="12/31") o.am=true; }); return list; }
   function noWarnText(){
     if(!(form.no>0)) return "";
     var d=orders.filter(function(o){return o.no===form.no&&o.id!==editingId;})[0];
@@ -1051,8 +1053,8 @@ var APP = (function(){
         else { el.focus(); el.select&&el.select(); }
       }
     },
-    setDate: function(d){ soundClick(); form.date=d; focusNext="am-btn"; render(); },
-    toggleAm: function(){ soundClick(); form.am=!form.am; focusNext="am-btn"; render(); },
+    setDate: function(d){ soundClick(); var pv=form.date; form.date=d; if(d==="12/31") form.am=true; else if(pv==="12/31") form.am=false; focusNext="am-btn"; render(); },
+    toggleAm: function(){ soundClick(); if(form.date==="12/31"){ form.am=true; showToast("12/31は午前のみの受け渡しです","ok"); focusNext="am-btn"; render(); return; } form.am=!form.am; focusNext="am-btn"; render(); },
     setAmFilter: function(v){ soundClick(); amFilter=v; render(); },
     openStaff: function(){ if(staffPopup) return; soundClick(); staffPopup=true; focusNext=staffList.length?"sp-0":"newStaffInput"; render(); },
     closeStaff: function(){ if(!staffPopup) return; soundClick(); staffPopup=false; focusNext="btn-reg"; render(); },
@@ -1123,6 +1125,7 @@ var APP = (function(){
         return Object.keys(form.items[cat]).some(function(k){return form.items[cat][k]>0;});
       })||form.custom.some(function(c){return c.n&&c.q>0;});
       if(!hasItems){soundWarn();showToast("⚠ 餅の種類と数量を入力してください","warn");return;}
+      if(form.date==="12/31") form.am=true;
 
       if(editingId!==null){
         // === 編集モード：既存注文を更新 ===
@@ -1173,7 +1176,7 @@ var APP = (function(){
       isSyncing=true; render();
       // 登録直前に最新データを取得してからNo.を採番（他端末との重複防止）
       api("list").then(function(r0){
-        if(r0.ok) orders=r0.orders||orders;
+        if(r0.ok) orders=normAm(r0.orders||orders);
         if(newOrder.no>0){
           var dn=orders.filter(function(o){return o.no===newOrder.no;})[0];
           if(dn) return {ok:false,dupNo:true,error:"伝票No."+noFmt(newOrder.no)+" は登録済みです"+(dn.customer?"（"+dn.customer+"様）":"")};
