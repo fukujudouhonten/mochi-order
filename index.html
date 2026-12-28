@@ -156,8 +156,10 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .am-btn.active{background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#000;border:2px solid #b45309;box-shadow:0 3px 0 #b45309}
 .am-btn:focus{outline:3px solid #f59e0b;outline-offset:1px}
 .am-filter{display:flex;gap:3px}
+.am-f-pm.active{background:#1e3a8a !important;border-color:#1e3a8a !important;color:#fff !important}
 .am-f{padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid #fbbf24;background:#fff;color:#a16207;cursor:pointer;white-space:nowrap}
 .am-f.active{background:#f59e0b;color:#000;border-color:#b45309}
+.am-f-pm{border-color:#93c5fd;color:#1e3a8a}
 .tag-am{font-size:12px;font-weight:800;background:#fcd34d;color:#000;padding:2px 8px;border-radius:12px}
 .tag-date{font-size:12px;background:#991b1b;color:#fff;padding:2px 10px;border-radius:12px;font-weight:700}
 .order-name{font-weight:800;font-size:15px;color:#000}
@@ -443,7 +445,9 @@ var APP = (function(){
   var kanaBuf=[];
   var form=emptyForm();
   var editingId=null;
-  var amFilter="all"; // all | am（午前受取のみ）
+  var amFilter="all"; // all | am（午前受取のみ） | pm（午後受取のみ）
+  function amOk(o){ return amFilter==="all"||(amFilter==="am"?!!o.am:!o.am); }
+  function amLabel(){ return amFilter==="am"?"午前受取のみ":(amFilter==="pm"?"午後受取のみ":""); }
   var gyouFilter="全部", printAllGyou=false, sortDir=-1; // 1=昇順 -1=降順
   var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
   // 特注名の全角・半角を統一（数字・英字・記号・カッコ・空白を半角に、空白は1つに）
@@ -465,7 +469,7 @@ var APP = (function(){
     var un=arr.filter(function(o){return !o.paid;}).length;
     var am=arr.filter(function(o){return o.am;}).length;
     var t='<div class="pt-page">';
-    t+='<div class="pt-head"><span>正月餅 注文一覧　'+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amFilter==="am"?"・午前受取のみ":"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
+    t+='<div class="pt-head"><span>正月餅 注文一覧　'+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amLabel()?"・"+amLabel():"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
     t+='<div class="pt-sum">'+arr.length+'件　合計 '+(g/10).toFixed(1)+'升'+(am?'　☀午前 '+am+'件':'')+'　未入金 '+un+'件</div>';
     t+='<table class="pt"><thead><tr><th class="c-no">伝票No.</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-name">お名前</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
     arr.forEach(function(o){
@@ -744,7 +748,7 @@ var APP = (function(){
 
   function renderList(el){
     var fil=orders.filter(function(o){
-      return (dateFilter==="全日"||o.date===dateFilter)&&(amFilter!=="am"||o.am);
+      return (dateFilter==="全日"||o.date===dateFilter)&&amOk(o);
     }).filter(function(o){
       if(!search)return true;
       var q=search.toLowerCase();
@@ -770,7 +774,7 @@ var APP = (function(){
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
     h+='<input type="text" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
-    h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button></div>';
+    h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取のみ</button></div>';
     h+='<div class="date-btns">';
     ["全日"].concat(DATES).forEach(function(d){
       h+='<button class="date-btn'+(dateFilter===d?" active":"")+'" style="padding:8px 12px;font-size:12px" onclick="APP.setDateFilter(\''+d+'\')">'+d+'</button>';
@@ -781,7 +785,7 @@ var APP = (function(){
     if(dateFilter==="全日" && orders.length>0){
       h+='<div style="display:grid;grid-template-columns:repeat('+DATES.length+',1fr);gap:6px;margin-bottom:10px">';
       DATES.forEach(function(d){
-        var os=orders.filter(function(o){return o.date===d&&(amFilter!=="am"||o.am);});
+        var os=orders.filter(function(o){return o.date===d&&amOk(o);});
         var g=os.reduce(function(a,o){return a+orderGou(o);},0);
         var k=os.reduce(function(a,o){return a+orderKo(o);},0);
         var shou=(g/10).toFixed(1);
@@ -791,7 +795,7 @@ var APP = (function(){
         var un=os.filter(function(o){return !o.paid;}).length;
         if(os.length) h+='<div style="font-size:11px;font-weight:700;color:'+(un?'#b91c1c':'#166534')+'">'+(un?'未入金 '+un+'件':'全件入金済')+'</div>';
         if(k>0) h+='<div style="font-size:10px;color:#a8a29e">うち小餅'+k+'個</div>';
-        if(amFilter!=="am"){ var am=os.filter(function(o){return o.am;}); if(am.length) h+='<div style="font-size:11px;font-weight:700;color:#b45309">☀ 午前 '+am.length+'件 / '+(am.reduce(function(a,o){return a+orderGou(o);},0)/10).toFixed(1)+'升</div>'; }
+        if(amFilter==="all"){ var am=os.filter(function(o){return o.am;}); if(am.length) h+='<div style="font-size:11px;font-weight:700;color:#b45309">☀ 午前 '+am.length+'件 / '+(am.reduce(function(a,o){return a+orderGou(o);},0)/10).toFixed(1)+'升</div>'; }
         h+='</div>';
       });
       h+='</div>';
@@ -802,8 +806,8 @@ var APP = (function(){
       var shou=(g/10).toFixed(1);
       var riceKg=(g*R).toFixed(1);
       h+='<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#7f1d1d">';
-      h+='<b>'+dateFilter+(amFilter==="am"?' ☀午前受取':'')+'</b>　'+fil.length+'件　合計 '+shou+'升('+g+'合)　餅米'+riceKg+'kg';
-      if(amFilter!=="am"){ var amL=fil.filter(function(o){return o.am;}); if(amL.length) h+='　<span style="color:#b45309;font-weight:800">☀午前 '+amL.length+'件 / '+(amL.reduce(function(a,o){return a+orderGou(o);},0)/10).toFixed(1)+'升</span>'; }
+      h+='<b>'+dateFilter+(amFilter==="am"?' ☀午前受取':(amFilter==="pm"?' 🌙午後受取':''))+'</b>　'+fil.length+'件　合計 '+shou+'升('+g+'合)　餅米'+riceKg+'kg';
+      if(amFilter==="all"){ var amL=fil.filter(function(o){return o.am;}); if(amL.length) h+='　<span style="color:#b45309;font-weight:800">☀午前 '+amL.length+'件 / '+(amL.reduce(function(a,o){return a+orderGou(o);},0)/10).toFixed(1)+'升</span>'; }
       if(k>0) h+='　うち小餅'+k+'個';
       var un2=fil.filter(function(o){return !o.paid;}).length;
       h+='　<span style="color:'+(un2?'#b91c1c':'#166534')+';font-weight:800">'+(un2?'未入金 '+un2+'件':'全件入金済')+'</span>';
@@ -888,7 +892,7 @@ var APP = (function(){
   }
 
   function renderSummary(el){
-    var fil=orders.filter(function(o){return (dateFilter==="全日"||o.date===dateFilter)&&(amFilter!=="am"||o.am);});
+    var fil=orders.filter(function(o){return (dateFilter==="全日"||o.date===dateFilter)&&amOk(o);});
     var det={};
     var totalGou=0, totalKo=0;
     Object.keys(P).forEach(function(cat){
@@ -921,10 +925,10 @@ var APP = (function(){
     });
     h+='</div>';
     h+='<button class="reload-btn" onclick="APP.reload()">🔄 更新</button>';
-    h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button></div>';
+    h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取のみ</button></div>';
     h+='<button class="print-btn" onclick="APP.print()">🖨 印刷</button>';
     h+='</div>';
-    h+='<div class="print-title">福壽堂本店 正月餅 製造指示書　'+(dateFilter==="全日"?"全日分":dateFilter+"受渡分")+(amFilter==="am"?"（午前受取のみ）":"")+'　（'+new Date().toLocaleString("ja-JP")+' 時点）</div>';
+    h+='<div class="print-title">福壽堂本店 正月餅 製造指示書　'+(dateFilter==="全日"?"全日分":dateFilter+"受渡分")+(amLabel()?"（"+amLabel()+"）":"")+'　（'+new Date().toLocaleString("ja-JP")+' 時点）</div>';
 
     // 上部サマリーカード
     h+='<div class="sum-stats">';
