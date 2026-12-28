@@ -389,8 +389,8 @@ var APP = (function(){
     setTimeout(function(){beep(300,0.15,0.15,"square");},130);
   }
   var P={
-    kagami:{label:"お鏡餅",sizes:[{l:"1升",g:10,hl:1},{l:"8合",g:8},{l:"7合",g:7},{l:"6合",g:6},{l:"5合",g:5,hl:1},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"1升5合",g:15},{l:"2升",g:20},{l:"3升",g:30},{l:"5升",g:50}]},
     komochi:{label:"小餅（升・合）",sizes:[{l:"1升",g:10,hl:1},{l:"2升",g:20},{l:"8合",g:8},{l:"5合",g:5},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"4合",g:4,hide:1},{l:"6合",g:6,hide:1},{l:"7合",g:7,hide:1},{l:"9合",g:9,hide:1}]},
+    kagami:{label:"お鏡餅",sizes:[{l:"1升",g:10,hl:1},{l:"8合",g:8},{l:"7合",g:7},{l:"6合",g:6},{l:"5合",g:5,hl:1},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"1升5合",g:15},{l:"2升",g:20},{l:"3升",g:30},{l:"5升",g:50}]},
     komochiKo:{label:"小餅（個数）",sizes:[{l:"1個",g:0.25},{l:"5個",g:1.25},{l:"10個",g:2.5},{l:"20個",g:5},{l:"30個",g:7.5},{l:"40個",g:10}]},
     sanpou:{label:"三宝鏡",sizes:[{l:"1合",g:1},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"1升",g:10},{l:"1升5合",g:15},{l:"2升",g:20}]}
   };
@@ -438,7 +438,7 @@ var APP = (function(){
   }
 
   var tab="input", dateFilter="全日", search="", sortBy="no", msg="";
-  var catTab="kagami"; // 商品カテゴリのアクティブタブ
+  var catTab="komochi"; // 商品カテゴリのアクティブタブ
   var staffPopup=false;
   var kanaBuf=[];
   var form=emptyForm();
@@ -1193,7 +1193,7 @@ var APP = (function(){
           orders.push(newOrder);
           soundSuccess();
           showToast("✅ 伝票No."+noFmt(newOrder.no)+" "+customerName+" 登録完了","ok");
-          form=emptyForm(); catTab="kagami"; focusNext="f-customer";
+          form=emptyForm(); catTab="komochi"; focusNext="f-customer";
           render();
         } else {
           showToast("⚠ "+(r.error||"登録失敗"),"warn"); render();
@@ -1253,7 +1253,7 @@ var APP = (function(){
       });
       editingId=id;
       tab="input";
-      catTab="kagami";
+      catTab="komochi";
       soundClick();
       document.querySelectorAll(".tabs button").forEach(function(b,i){
         b.className=(["input","list","summary"][i]==="input")?"active":"";
