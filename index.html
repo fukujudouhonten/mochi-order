@@ -264,7 +264,7 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .pt th{background:#e7e5e4;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pt thead{display:table-header-group}
 .pt tr{break-inside:avoid;page-break-inside:avoid}
-.pt .c-no{width:11mm;font-family:monospace}
+.pt .c-no{width:16mm;font-family:monospace}
 .pt .c-slip{width:16mm;font-family:monospace}
 .pt .c-date{width:13mm}
 .pt .c-chk{width:9mm;text-align:center}
@@ -461,9 +461,9 @@ var APP = (function(){
     var t='<div class="pt-page">';
     t+='<div class="pt-head"><span>正月餅 注文一覧　'+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amFilter==="am"?"・午前受取のみ":"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
     t+='<div class="pt-sum">'+arr.length+'件　合計 '+(g/10).toFixed(1)+'升'+(am?'　☀午前 '+am+'件':'')+'　未入金 '+un+'件</div>';
-    t+='<table class="pt"><thead><tr><th class="c-no">No.</th><th class="c-slip">伝票</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-name">お名前</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
+    t+='<table class="pt"><thead><tr><th class="c-no">伝票No.</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-name">お名前</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
     arr.forEach(function(o){
-      t+='<tr><td class="c-no">'+noFmt(o.no)+'</td><td class="c-slip">'+esc(o.slip||"")+'</td><td class="c-date">'+(o.date||"")+'</td><td class="c-chk">'+(o.am?"☀":"")+'</td><td class="c-chk">'+(o.paid?"済":"未")+'</td>';
+      t+='<tr><td class="c-no">'+noFmt(o.no)+'</td><td class="c-date">'+(o.date||"")+'</td><td class="c-chk">'+(o.am?"☀":"")+'</td><td class="c-chk">'+(o.paid?"済":"未")+'</td>';
       t+='<td class="c-name">'+esc(o.customer||"")+(o.furigana?'<span class="furi">'+esc(o.furigana)+'</span>':'')+'</td><td class="c-tel">'+esc(o.phone||"")+'</td>';
       t+='<td>'+esc(itemsText(o))+(o.note?'<br><small>📝'+esc(o.note)+'</small>':'')+'</td></tr>';
     });
@@ -479,7 +479,7 @@ var APP = (function(){
       items[c]={};
       P[c].sizes.forEach(function(s){ items[c][s.l]=0; });
     });
-    return {slip:"",customer:"",furigana:"",phone:"",address:"",note:"",paid:false,am:false,date:"12/30",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
+    return {no:0,slip:"",customer:"",furigana:"",phone:"",address:"",note:"",paid:false,am:false,date:"12/30",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
   }
 
   function save(){ /* 不要：APIで直接保存 */ }
@@ -531,13 +531,10 @@ var APP = (function(){
     if(isEdit){
       h+='<div class="edit-mode-bar">';
       h+='<span class="edit-mode-label">✏️ 編集モード</span>';
-      h+='<label class="edit-slip-lbl">管理No.<input type="text" inputmode="numeric" id="e-no" class="edit-slip" value="'+esc(String(form.no||""))+'" oninput="APP.setNo(this.value)"></label>';
-      h+='<button class="edit-cancel-btn" onclick="APP.noFromSlip()" title="伝票No.を管理No.にする">伝票No.と同じにする</button>';
+      h+='<span class="no-badge no-badge-edit" style="margin-bottom:0">伝票No.'+noFmt(form.no)+'</span>';
       h+='<span class="edit-mode-customer">'+(form.customer?esc(form.customer)+'様':'')+'</span>';
       h+='<button class="edit-cancel-btn" onclick="APP.cancelEdit()">編集をやめる</button>';
       h+='</div>';
-    } else {
-      h+='<span class="no-badge">管理No.'+noFmt(nn)+'〜</span><span class="no-hint">（アプリが自動で付ける番号・伝票No.とは別）</span>';
     }
     var nk="onkeydown=\"APP.nextOnEnter(event,'";  // Enterで次の欄へ
     // ① お客様情報（任意）：お客様名 → 電話番号 → ふりがな
@@ -545,12 +542,12 @@ var APP = (function(){
     h+='<div class="row">';
     h+='<div class="col"><label>お客様名</label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.kanaInput(this,\'customer\',event)" onblur="APP.kanaInput(this,\'customer\',null,true)" '+nk+'f-phone\')"></div>';
     h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-furigana\')"></div>';
-    h+='<div class="col"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.kanaInput(this,\'furigana\',event)" onblur="APP.kanaInput(this,\'furigana\',null,true)" '+nk+'f-slip\')"></div>';
+    h+='<div class="col"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.kanaInput(this,\'furigana\',event)" onblur="APP.kanaInput(this,\'furigana\',null,true)" '+nk+'f-no\')"></div>';
     h+='</div>';
     // ② 伝票No. → ③ 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
     h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
-    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（空欄でも登録可）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-slip" value="'+esc(form.slip||"")+'" placeholder="例：053360" oninput="APP.setField(\'slip\',this.value)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col" style="flex:0 0 220px;min-width:170px"><label>②伝票No. <span style="color:#a8a29e;font-weight:400">（＝管理No.・空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'d-'+di+'\')"></div>';
     h+='<div class="col"><label>③受渡日<span class="req">*</span></label><div class="date-btns">';
     DATES.forEach(function(d,k){
       h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
@@ -606,7 +603,7 @@ var APP = (function(){
     h+='<div class="row"><div class="col" style="flex:0 0 auto;min-width:0"><label>入金</label><div class="paid-btns"><button id="p-no" class="paid-btn no'+(!form.paid?" active":"")+'" onclick="APP.setPaid(false)">未入金</button><button id="p-yes" class="paid-btn yes'+(form.paid?" active":"")+'" onclick="APP.setPaid(true)">入金済</button></div></div></div>';
     h+='<div class="btn-row">';
     if(isEdit){
-      h+='<button id="btn-reg" class="btn-primary btn-edit-save" onclick="APP.addOrder()">💾 変更を保存（No.'+noFmt(form.no)+'）</button>';
+      h+='<button id="btn-reg" class="btn-primary btn-edit-save" onclick="APP.addOrder()">💾 変更を保存（伝票No.'+noFmt(form.no)+'）</button>';
       h+='<button class="btn-secondary" onclick="APP.cancelEdit()">キャンセル</button>';
     } else {
       h+='<button id="btn-reg" class="btn-primary" onclick="APP.addOrder()">📝 注文を登録</button>';
@@ -758,7 +755,7 @@ var APP = (function(){
 
     var h='<div class="screen-only"><div class="row" style="align-items:center">';
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
-    h+='<input type="text" value="'+esc(search)+'" placeholder="No.・伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
+    h+='<input type="text" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value)"></div>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
     h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button></div>';
     h+='<div class="date-btns">';
@@ -809,7 +806,7 @@ var APP = (function(){
     h+='<div class="list-print-bar"><button class="print-btn" onclick="APP.printList(false)">🖨 '+(gyouFilter==="全部"?"全件":gyouFilter)+'を印刷</button><button class="print-btn" onclick="APP.printList(true)">🖨 全行を行ごとに印刷（行ごとに改ページ）</button></div>';
     h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
     h+='<div class="sort-btns">';
-    [{k:"furigana",l:"50音順"},{k:"no",l:"No.順"},{k:"slip",l:"伝票順"},{k:"date",l:"日付順"}].forEach(function(s){
+    [{k:"furigana",l:"50音順"},{k:"no",l:"伝票No.順"},{k:"date",l:"日付順"}].forEach(function(s){
       h+='<button class="sort-btn'+(sortBy===s.k?" active":"")+'" onclick="APP.setSort(\''+s.k+'\')">'+s.l+(sortBy===s.k?(sortDir<0?' ▼降順':' ▲昇順'):'')+'</button>';
     });
     h+='</div>';
@@ -840,8 +837,7 @@ var APP = (function(){
         (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(c.n+'×'+c.q);});
         h+='<div class="order-card">';
         h+='<div class="order-top"><div class="order-tags">';
-        h+='<span class="tag-no">No.'+noFmt(o.no)+'</span>';
-        if(o.slip) h+='<span class="tag-slip">伝票 '+esc(o.slip)+'</span>';
+        h+='<span class="tag-no">伝票No.'+noFmt(o.no)+'</span>';
         h+='<span class="tag-date">'+o.date+'</span>';
         if(o.am) h+='<span class="tag-am">☀午前</span>';
         h+='<button class="tag-paid '+(o.paid?"yes":"no")+'" onclick="APP.togglePaid('+o.id+')" title="タップで切替">'+(o.paid?"入金済":"未入金")+'</button>';
@@ -999,7 +995,7 @@ var APP = (function(){
     setNo: function(v){
       var d=String(v).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
       form.no=d?parseInt(d,10):0;
-      var b=document.getElementById("btn-reg"); if(b) b.textContent="💾 変更を保存（No."+noFmt(form.no)+"）";
+      var b=document.getElementById("btn-reg"); if(b&&editingId!==null) b.textContent="💾 変更を保存（伝票No."+noFmt(form.no)+"）";
     },
     noFromSlip: function(){
       var d=String(form.slip||"").replace(/[^0-9]/g,"");
@@ -1123,12 +1119,12 @@ var APP = (function(){
 
       if(editingId!==null){
         // === 編集モード：既存注文を更新 ===
-        var updated=Object.assign(JSON.parse(JSON.stringify(form)),{id:editingId});
-        var custName=form.customer?form.customer+"様":(form.slip?"伝票"+form.slip:"");
+        var updated=Object.assign(JSON.parse(JSON.stringify(form)),{id:editingId,slip:String(form.no||"")});
+        var custName=form.customer?form.customer+"様":"";
         var origNo=form.no;
-        if(!(form.no>0)){ soundWarn(); showToast("⚠ 管理No.を数字で入力してください","warn"); return; }
+        if(!(form.no>0)){ soundWarn(); showToast("⚠ 伝票No.を数字で入力してください","warn"); return; }
         var dupNo=orders.filter(function(o){return o.no===form.no&&o.id!==editingId;})[0];
-        if(dupNo){ soundWarn(); showToast("⚠ 管理No."+noFmt(form.no)+" は他の注文（"+(dupNo.customer||("伝票"+(dupNo.slip||"")))+"）で使われています","warn"); return; }
+        if(dupNo){ soundWarn(); showToast("⚠ 伝票No."+noFmt(form.no)+" は他の注文"+(dupNo.customer?"（"+dupNo.customer+"様）":"")+"で使われています","warn"); return; }
         isSyncing=true; render();
         api("update",{id:editingId,data:JSON.stringify(updated)}).then(function(r){
           isSyncing=false;
@@ -1138,7 +1134,7 @@ var APP = (function(){
               if(orders[i].id===editingId){ orders[i]=updated; break; }
             }
             soundSuccess();
-            showToast("💾 No."+noFmt(origNo)+" "+custName+" 変更を保存しました","ok");
+            showToast("💾 伝票No."+noFmt(origNo)+" "+custName+" 変更を保存しました","ok");
             editingId=null;
             form=emptyForm();
             tab="list";
@@ -1157,34 +1153,33 @@ var APP = (function(){
       }
 
       // === 新規登録モード ===
-      // 同じ伝票No.が既に登録済みなら確認
-      if(form.slip&&String(form.slip).trim()){
-        var ds=String(form.slip).trim();
-        var dup2=orders.filter(function(o){return String(o.slip||"").trim()===ds&&o.id!==editingId;});
-        if(dup2.length&&!confirm("伝票No."+ds+" は既に登録されています（"+dup2.map(function(o){return o.customer+"様";}).join("、")+"）。\n重ねて登録しますか？")) return;
-      }
       // 同一電話番号の既存注文があれば確認
       var phoneNorm=form.phone.replace(/[^0-9]/g,"");
       var dup=phoneNorm.length<7?[]:orders.filter(function(o){return (o.phone||"").replace(/[^0-9]/g,"")===phoneNorm;});
       if(dup.length>0){
-        var names=dup.map(function(o){return "No."+noFmt(o.no)+" "+o.customer+"様("+o.date+")";}).join("\n");
+        var names=dup.map(function(o){return "伝票No."+noFmt(o.no)+" "+o.customer+"様("+o.date+")";}).join("\n");
         if(!confirm("同じ電話番号の注文が既にあります：\n"+names+"\n\n別の注文として登録しますか？")) return;
       }
-      var customerName=form.customer?form.customer+"様":(form.slip?"伝票"+form.slip:"");
+      var customerName=form.customer?form.customer+"様":"";
       var newOrder=JSON.parse(JSON.stringify(form));
       newOrder.id=Date.now();
       isSyncing=true; render();
       // 登録直前に最新データを取得してからNo.を採番（他端末との重複防止）
       api("list").then(function(r0){
         if(r0.ok) orders=r0.orders||orders;
-        newOrder.no=nextNo();
+        if(newOrder.no>0){
+          var dn=orders.filter(function(o){return o.no===newOrder.no;})[0];
+          if(dn) return {ok:false,dupNo:true,error:"伝票No."+noFmt(newOrder.no)+" は登録済みです"+(dn.customer?"（"+dn.customer+"様）":"")};
+        } else newOrder.no=nextNo();
+        newOrder.slip=String(newOrder.no);
         return api("add",{data:JSON.stringify(newOrder)});
       }).then(function(r){
         isSyncing=false;
+        if(r.dupNo){ soundWarn(); showToast("⚠ "+r.error,"warn"); focusNext="f-no"; render(); return; }
         if(r.ok){
           orders.push(newOrder);
           soundSuccess();
-          showToast("✅ No."+noFmt(newOrder.no)+" "+customerName+" 登録完了","ok");
+          showToast("✅ 伝票No."+noFmt(newOrder.no)+" "+customerName+" 登録完了","ok");
           form=emptyForm(); catTab="kagami"; focusNext="f-customer";
           render();
         } else {
@@ -1199,12 +1194,12 @@ var APP = (function(){
       var o=orders.filter(function(x){return x.id===id;})[0];
       if(!o) return;
       var nv=!o.paid;
-      if(!confirm("No."+noFmt(o.no)+" "+o.customer+"様を「"+(nv?"入金済":"未入金")+"」にしますか？")) return;
+      if(!confirm("伝票No."+noFmt(o.no)+" "+(o.customer||"")+"様を「"+(nv?"入金済":"未入金")+"」にしますか？")) return;
       var upd=JSON.parse(JSON.stringify(o)); upd.paid=nv;
       isSyncing=true; render();
       api("update",{id:id,data:JSON.stringify(upd)}).then(function(r){
         isSyncing=false;
-        if(r.ok){ o.paid=nv; soundClick(); showToast((nv?"💰 入金済":"未入金")+"にしました：No."+noFmt(o.no)+" "+o.customer+"様","ok"); }
+        if(r.ok){ o.paid=nv; soundClick(); showToast((nv?"💰 入金済":"未入金")+"にしました：伝票No."+noFmt(o.no)+" "+o.customer+"様","ok"); }
         else showToast("⚠ 更新失敗","warn");
         render();
       }).catch(function(){ isSyncing=false; showToast("⚠ 通信エラー","warn"); render(); });
@@ -1251,7 +1246,7 @@ var APP = (function(){
         b.className=(["input","list","summary"][i]==="input")?"active":"";
       });
       render();
-      showToast("✏️ 編集モード：No."+noFmt(o.no)+" "+o.customer+"様","ok");
+      showToast("✏️ 編集モード：伝票No."+noFmt(o.no)+" "+o.customer+"様","ok");
       // 画面上部にスクロール
       window.scrollTo({top:0,behavior:"smooth"});
     },
