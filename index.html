@@ -434,14 +434,14 @@ var APP = (function(){
     });
   }
 
-  var tab="input", dateFilter="全日", search="", sortBy="furigana", msg="";
+  var tab="input", dateFilter="全日", search="", sortBy="no", msg="";
   var catTab="kagami"; // 商品カテゴリのアクティブタブ
   var staffPopup=false;
   var kanaBuf=[];
   var form=emptyForm();
   var editingId=null;
   var amFilter="all"; // all | am（午前受取のみ）
-  var gyouFilter="全部", printAllGyou=false, sortDir=1; // 1=昇順 -1=降順
+  var gyouFilter="全部", printAllGyou=false, sortDir=-1; // 1=昇順 -1=降順
   var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
   function gyouOf(o){ var g=gyou(o.furigana); if(g==="他"&&o.customer) g=gyou(o.customer); return g; }
   function itemsText(o){
@@ -1090,7 +1090,7 @@ var APP = (function(){
       });
     },
     setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
-    setGyou: function(g){ soundClick(); gyouFilter=g; render(); window.scrollTo(0,0); },
+    setGyou: function(g){ soundClick(); gyouFilter=g; if(g==="全部"){ sortBy="no"; sortDir=-1; } else { sortBy="furigana"; sortDir=1; } render(); window.scrollTo(0,0); },
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
     setSearch: function(v){ search=v; render(); },
     setSort: function(k){ soundClick(); if(sortBy===k){ sortDir=-sortDir; } else { sortBy=k; sortDir=1; } render(); },
