@@ -97,10 +97,27 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 
 .grid{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
 .grid-custom{flex-direction:column;gap:4px}
-.num-wrap{display:flex;flex-direction:column;align-items:center;min-width:90px}
-.num-label{font-size:12px;color:#000;margin-bottom:3px;font-weight:700}
-.num-hl{background:#fde68a;border:2px solid #d97706;border-radius:10px;padding:3px 2px 5px}
-.num-hl .num-label{color:#92400e;font-size:14px;font-weight:900}
+.grp-break{flex-basis:100%;height:0}
+.num-wrap{display:flex;flex-direction:column;align-items:center;min-width:96px;border-radius:10px;padding:5px 4px 7px;border:1px solid #e7e5e4;background:#fafaf9}
+.num-label{font-size:13px;color:#1c1917;margin-bottom:4px;font-weight:800;letter-spacing:.5px}
+/* 升（大きいサイズ）：落ち着いた藍 */
+.tone-a{background:#eef2f7;border-color:#b9c6d6}.tone-a .num-label{color:#1e3a5f}
+/* 合（小さいサイズ）：生成り */
+.tone-b{background:#f7f4ee;border-color:#ddd3c2}.tone-b .num-label{color:#5b4a32}
+/* 個取：若竹 */
+.tone-c{background:#eef5ef;border-color:#b8d1bd}.tone-c .num-label{color:#2f5d3a}
+/* 個数：薄墨 */
+.tone-k{background:#f3f3f1;border-color:#cfcfca}.tone-k .num-label{color:#3f3f3a}
+/* なまこ餅：棒の太さで色分け */
+.tone-n2{background:#faf3e8;border-color:#e2cda6}.tone-n2 .num-label{color:#7a5522}
+.tone-n3{background:#edf3f6;border-color:#b7cbd6}.tone-n3 .num-label{color:#2d5266}
+.tone-n5{background:#f2eff5;border-color:#cbc1d8}.tone-n5 .num-label{color:#4d3d66}
+/* あんもち */
+.tone-w{background:#fbfbfa;border-color:#d6d3d1}.tone-w .num-label{color:#44403c}
+.tone-y{background:#eef2ea;border-color:#bccbb0}.tone-y .num-label{color:#3f5a2e}
+/* 1升・5合など目立たせる欄：山吹（控えめ） */
+.num-hl{background:#fbefd5;border:2px solid #c99a3e;border-radius:10px;padding:4px 4px 6px}
+.num-hl .num-label{color:#7a4f0e;font-size:14px;font-weight:900}
 .num-ctrl{display:flex;align-items:center;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,0.08),inset 0 0 0 1px #e7e5e4}
 .num-ctrl button{width:30px;height:30px;border:none;font-size:16px;font-weight:700;color:#57534e;cursor:pointer;transition:.1s;position:relative;top:0}
 .num-ctrl button:first-child{background:linear-gradient(180deg,#fafaf9,#e7e5e4);box-shadow:inset 0 -2px 0 #d6d3d1}
@@ -625,12 +642,13 @@ var APP = (function(){
     } else {
       h+='<div class="grid">';
       var nextCat=cats[cats.indexOf(catTab)+1];
-      var qk=0;
+      var qk=0, lastTone="";
       P[catTab].sizes.forEach(function(s){
         var v=form.items[catTab][s.l]||0;
         if(s.hide&&!v) return; // 以前のサイズは入力済みのときだけ表示
         var k=qk++;
-        h+='<div class="num-wrap'+(s.hl?' num-hl':'')+'">';
+        if(!s.hl){ var tn=toneOf(catTab,s); if(lastTone&&tn!==lastTone) h+='<div class="grp-break"></div>'; lastTone=tn; }
+        h+='<div class="num-wrap'+(s.hl?' num-hl':' tone-'+toneOf(catTab,s))+'">';
         h+='<span class="num-label">'+s.l+'</span>';
         h+='<div class="num-ctrl">';
         h+='<button tabindex="-1" onclick="APP.setNum(\''+catTab+'\',\''+s.l+'\','+(v-1)+')">−</button>';
@@ -712,6 +730,14 @@ var APP = (function(){
   }
 
   // 入力中の注文内容（餅欄の下に表示）
+  // 数量欄の色分け（落ち着いた色）
+  function toneOf(cat,s){
+    if(/個取/.test(s.l)) return "c";
+    if(cat==="namako") return "n"+s.l.charAt(0);
+    if(cat==="anmochi") return s.l==="白"?"w":"y";
+    if(cat==="komochiKo") return "k";
+    return /升/.test(s.l)?"a":"b";
+  }
   function formSumHtml(){
     var rows=[], g=0;
     Object.keys(P).forEach(function(cat){
