@@ -152,6 +152,8 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 
 .search-wrap{position:relative;flex:1;min-width:180px}
 .search-wrap input{padding-left:30px}
+.search-go{padding:8px 14px;border:1px solid #44403c;background:#44403c;color:#fff;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+.search-clr{padding:8px 12px;border:1px solid #d6d3d1;background:#fff;color:#57534e;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .search-icon{position:absolute;left:9px;top:9px;font-size:14px;color:#a8a29e}
 .reload-btn{padding:7px 12px;background:linear-gradient(180deg,#3b82f6,#2563eb);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #1e40af;transition:.1s}
 .reload-btn:hover{background:linear-gradient(180deg,#2563eb,#1d4ed8)}
@@ -838,7 +840,7 @@ var APP = (function(){
 
   function renderList(el){
     var fil=viewOrders().filter(function(o){
-      return matchFilter(o);
+      return search?true:matchFilter(o); // 検索中は全日・全部から探す
     }).filter(function(o){
       if(!search)return true;
       var q=normName(search).toLowerCase(); // 全角数字・全角英字も半角にそろえる
@@ -862,11 +864,13 @@ var APP = (function(){
     var baseFil=fil;
     var gCount={}; GYOU.forEach(function(g){gCount[g]=0;});
     baseFil.forEach(function(o){gCount[gyouOf(o)]++;});
-    if(gyouFilter!=="全部") fil=baseFil.filter(function(o){return gyouOf(o)===gyouFilter;});
+    if(gyouFilter!=="全部"&&!search) fil=baseFil.filter(function(o){return gyouOf(o)===gyouFilter;});
 
     var h='<div class="screen-only">'+yearBar(true)+'<div class="row" style="align-items:center">';
     h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
-    h+='<input type="text" id="search-in" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話で検索" oninput="APP.setSearch(this.value,event)" oncompositionend="APP.setSearch(this.value)"></div>';
+    h+='<input type="text" id="search-in" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話（Enterで検索）" onkeydown="APP.searchKey(event,this)"></div>';
+    h+='<button class="search-go" onclick="APP.doSearch(document.getElementById(\'search-in\').value)">🔍 検索</button>';
+    if(search) h+='<button class="search-clr" onclick="APP.doSearch(\'\')">✕ 解除</button>';
     h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
     h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取'+(dateFilter==="12/30"?'＋12/31分':'のみ')+'</button></div>';
     h+='<div class="date-btns">';
@@ -1069,7 +1073,7 @@ var APP = (function(){
       h+='<span class="sum-section-total">'+(cnoG?cntAll+' 個':catShou.toFixed(1)+' 升')+'</span>';
       h+='</div>';
       h+='<table class="sum-table"><thead><tr><th>サイズ</th><th>数量</th><th>升換算</th><th>餅米(kg)</th></tr></thead><tbody>';
-      det[cat].forEach(function(d){
+      det[cat].slice().sort(function(a,b){return b.gou-a.gou;}).forEach(function(d){ // 大きいサイズが上
         h+='<tr><td>'+d.label+'</td><td>'+d.count+'</td><td>'+(cnoG?'－':(d.gouTotal/10).toFixed(1)+'升')+'</td><td>'+(cnoG?'－':(d.gouTotal*R).toFixed(2))+'</td></tr>';
       });
       var total=det[cat].reduce(function(a,d){return a+d.count;},0);
@@ -1243,12 +1247,18 @@ var APP = (function(){
         else { soundClick(); showToast("📦 "+Y+"年度として "+targets.length+" 件を保存しました","ok"); }
       }).catch(function(){ isSyncing=false; showToast("⚠ 通信エラー。もう一度押してください（保存済みの分はそのままです）","warn"); loadAll(); });
     },
-    setSearch: function(v,ev){
-      if(ev&&ev.isComposing) return; // 日本語変換中は確定まで待つ
-      search=v; render();
+    // 検索：文字を入れ→Enterで確定（日本語変換）→もう一度Enterで検索
+    searchKey: function(ev,el){
+      if(ev.key!=="Enter"||ev.isComposing||ev.keyCode===229) return;
+      ev.preventDefault(); APP.doSearch(el.value);
+    },
+    doSearch: function(v){
+      soundClick(); search=String(v||"").trim(); render();
       var s=document.getElementById("search-in");
       if(s){ s.focus(); try{ s.setSelectionRange(s.value.length,s.value.length); }catch(e){} }
+      if(search){ var n=document.querySelectorAll(".screen-only .order-card").length; showToast(n?"🔍 "+n+"件見つかりました":"該当する注文はありません",n?"ok":"warn"); }
     },
+    setSearch: function(v){ APP.doSearch(v); },
     setSort: function(k){ soundClick(); if(sortBy===k){ sortDir=-sortDir; } else { sortBy=k; sortDir=1; } render(); },
     setCustomName: function(i,v){ form.custom[i].n=v; updFormSum(); },
     setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); updFormSum(); },
