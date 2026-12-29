@@ -841,12 +841,16 @@ var APP = (function(){
       return matchFilter(o);
     }).filter(function(o){
       if(!search)return true;
-      var q=search.toLowerCase();
-      return (o.customer||"").toLowerCase().indexOf(q)>=0
-        ||(o.furigana||"").indexOf(q)>=0
-        ||(o.phone||"").indexOf(q)>=0
-        ||String(o.no).padStart(4,"0").indexOf(q)>=0
-        ||String(o.slip||"").indexOf(q)>=0;
+      var q=normName(search).toLowerCase(); // 全角数字・全角英字も半角にそろえる
+      if(!q) return true;
+      if(/^\d+$/.test(q)){ // 数字だけ：伝票No.が一致する注文（電話番号は4桁以上で一部一致）
+        var pd=String(o.phone||"").replace(/[^0-9]/g,"");
+        return (o.no||0)===parseInt(q,10)||(q.length>=4&&pd.indexOf(q)>=0);
+      }
+      var qk=q.replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);}); // カタカナ→ひらがな
+      return normName(o.customer).toLowerCase().indexOf(q)>=0
+        ||(o.furigana||"").indexOf(qk)>=0
+        ||String(o.phone||"").indexOf(q)>=0;
     }).sort(function(a,b){
       if(sortBy==="furigana")return(a.furigana||a.customer||"").localeCompare(b.furigana||b.customer||"","ja");
       if(sortBy==="no")return(a.no||0)-(b.no||0);
