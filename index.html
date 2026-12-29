@@ -512,6 +512,9 @@ var APP = (function(){
   var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
   // 特注名の全角・半角を統一（数字・英字・記号・カッコ・空白を半角に、空白は1つに）
   function normName(s){ s=String(s||""); try{ s=s.normalize("NFKC"); }catch(e){} return s.replace(/\s+/g," ").trim(); }
+  // 50音順（ふりがな→無ければ名前、カタカナはひらがなにそろえ、空白は無視）
+  function kanaKey(o){ var s=normName(o.furigana||o.customer||"").replace(/\s+/g,""); return s.replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);}); }
+  function kanaSort(arr){ return arr.slice().sort(function(a,b){ var c=kanaKey(a).localeCompare(kanaKey(b),"ja"); return c||((a.no||0)-(b.no||0)); }); }
   function gyouOf(o){ var g=gyou(o.furigana); if(g==="他"&&o.customer) g=gyou(o.customer); return g; }
   function itemsText(o){
     var items=[];
@@ -856,7 +859,7 @@ var APP = (function(){
         ||sk(o.furigana).indexOf(qk)>=0
         ||String(o.phone||"").indexOf(q)>=0;
     }).sort(function(a,b){
-      if(sortBy==="furigana")return(a.furigana||a.customer||"").localeCompare(b.furigana||b.customer||"","ja");
+      if(sortBy==="furigana")return kanaKey(a).localeCompare(kanaKey(b),"ja")||((a.no||0)-(b.no||0));
       if(sortBy==="no")return(a.no||0)-(b.no||0);
       if(sortBy==="slip")return String(a.slip||"~").localeCompare(String(b.slip||"~"),"ja",{numeric:true});
       if(sortBy==="date")return(a.date||"").localeCompare(b.date||"");
@@ -985,10 +988,10 @@ var APP = (function(){
     if(printAllGyou){
       GYOU.forEach(function(g){
         var arr=baseFil.filter(function(o){return gyouOf(o)===g;});
-        if(arr.length) h+=printTable(arr,g==="他"?"他・名前なし":g);
+        if(arr.length) h+=printTable(kanaSort(arr),g==="他"?"他・名前なし":g);
       });
     } else {
-      h+=printTable(fil,gyouFilter==="全部"?"全件":(gyouFilter==="他"?"他・名前なし":gyouFilter));
+      h+=printTable(gyouFilter==="全部"?fil:kanaSort(fil),gyouFilter==="全部"?"全件":(gyouFilter==="他"?"他・名前なし":gyouFilter));
     }
     h+='</div>';
     el.innerHTML=h;
