@@ -310,11 +310,13 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .pt th{background:#e7e5e4;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pt thead{display:table-header-group}
 .pt tr{break-inside:avoid;page-break-inside:avoid}
-.pt .c-no{width:16mm;font-family:monospace}
+.pt .c-no{width:20mm;font-size:16pt;font-weight:900;text-align:center;vertical-align:middle;letter-spacing:.5px}
 .pt .c-slip{width:16mm;font-family:monospace}
 .pt .c-date{width:13mm}
 .pt .c-chk{width:9mm;text-align:center}
-.pt .c-name{width:38mm}
+.pt th.c-no{font-size:9pt;font-weight:700;letter-spacing:0}
+.pt .c-name{width:44mm}
+.pt .c-name .nm{display:block;font-size:13pt;font-weight:900;line-height:1.25}
 .pt .c-tel{width:30mm;white-space:nowrap}
 .pt .furi{display:block;font-size:8pt;color:#444}
 .pt-head{font-size:14pt;font-weight:800;border-bottom:3px double #000;padding-bottom:4px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:flex-end}
@@ -534,10 +536,10 @@ var APP = (function(){
     var t='<div class="pt-page">';
     t+='<div class="pt-head"><span>正月餅 注文一覧　'+(readOnly()?viewYear+'年度　':'')+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amLabel()?"・"+amLabel():"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
     t+='<div class="pt-sum">'+arr.length+'件　合計 '+(g/10).toFixed(1)+'升'+(am?'　☀午前 '+am+'件':'')+'　未入金 '+un+'件</div>';
-    t+='<table class="pt"><thead><tr><th class="c-no">伝票No.</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-name">お名前</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
+    t+='<table class="pt"><thead><tr><th class="c-name">お名前</th><th class="c-no">伝票No.</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
     arr.forEach(function(o){
-      t+='<tr><td class="c-no">'+noFmt(o.no)+'</td><td class="c-date">'+(o.date||"")+'</td><td class="c-chk">'+(o.am?"☀":"")+'</td><td class="c-chk">'+(o.paid?"済":"未")+'</td>';
-      t+='<td class="c-name">'+esc(o.customer||"")+(o.furigana?'<span class="furi">'+esc(o.furigana)+'</span>':'')+'</td><td class="c-tel">'+esc(o.phone||"")+'</td>';
+      t+='<tr><td class="c-name"><span class="nm">'+esc(o.customer||"")+'</span>'+(o.furigana?'<span class="furi">'+esc(o.furigana)+'</span>':'')+'</td>';
+      t+='<td class="c-no">'+(o.no||"")+'</td><td class="c-date">'+(o.date||"")+'</td><td class="c-chk">'+(o.am?"☀":"")+'</td><td class="c-chk">'+(o.paid?"済":"未")+'</td><td class="c-tel">'+esc(o.phone||"")+'</td>';
       t+='<td>'+esc(itemsText(o))+(o.note?'<br><small>📝'+esc(o.note)+'</small>':'')+'</td></tr>';
     });
     t+='</tbody></table></div>';
