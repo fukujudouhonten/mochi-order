@@ -849,9 +849,11 @@ var APP = (function(){
         var pd=String(o.phone||"").replace(/[^0-9]/g,"");
         return (o.no||0)===parseInt(q,10)||(q.length>=4&&pd.indexOf(q)>=0);
       }
-      var qk=q.replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);}); // カタカナ→ひらがな
-      return normName(o.customer).toLowerCase().indexOf(q)>=0
-        ||(o.furigana||"").indexOf(qk)>=0
+      // 空白（全角・半角）を無視し、カタカナはひらがなにそろえて比べる
+      var sk=function(s){ return normName(s).replace(/\s+/g,"").toLowerCase().replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);}); };
+      var qk=sk(q);
+      return sk(o.customer).indexOf(qk)>=0
+        ||sk(o.furigana).indexOf(qk)>=0
         ||String(o.phone||"").indexOf(q)>=0;
     }).sort(function(a,b){
       if(sortBy==="furigana")return(a.furigana||a.customer||"").localeCompare(b.furigana||b.customer||"","ja");
@@ -1249,7 +1251,7 @@ var APP = (function(){
     },
     // 検索：文字を入れ→Enterで確定（日本語変換）→もう一度Enterで検索
     searchKey: function(ev,el){
-      if(ev.key!=="Enter"||ev.isComposing||ev.keyCode===229) return;
+      if(ev.key!=="Enter"||ev.isComposing||ev.keyCode===229) return; // 変換確定のEnterは無視
       ev.preventDefault(); APP.doSearch(el.value);
     },
     doSearch: function(v){
