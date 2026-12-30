@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>【v2】福壽堂本店 正月餅 受注管理</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;overflow-x:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;background:#f5f3ef;color:#292524;min-height:100vh}
+/* 自動フィット用のラッパー */
+.fit-wrap{transform-origin:top center;transition:transform .15s;width:100%}
+.wrap{max-width:760px;margin:0 auto;padding:6px}
+.header{text-align:center;padding:8px;background:linear-gradient(135deg,#991b1b,#7f1d1d);color:#fff;border-radius:10px 10px 0 0;box-shadow:0 2px 6px rgba(127,29,29,0.3)}
+.header h1{font-size:16px;letter-spacing:2px;text-shadow:0 1px 2px rgba(0,0,0,0.3)}
+.header p{font-size:10px;color:#fecaca;margin-top:2px}
+.tabs{display:flex;gap:4px;border-bottom:none;background:transparent;padding:4px 4px 0;border-radius:10px 10px 0 0}
+.tabs button{flex:1;padding:12px 8px;font-size:15px;font-weight:800;border:2px solid #d6d3d1;background:linear-gradient(180deg,#fafaf9,#e7e5e4);cursor:pointer;color:#292524;transition:.15s;border-radius:10px 10px 0 0;border-bottom:none;letter-spacing:1px;box-shadow:inset 0 -3px 0 rgba(0,0,0,0.06)}
+.tabs button:hover{background:linear-gradient(180deg,#fff,#fafaf9);color:#000}
+.tabs button.active{color:#000;background:#fff;border-color:#991b1b;border-bottom:2px solid #fff;position:relative;top:2px;z-index:2;box-shadow:0 -3px 0 #991b1b inset,0 -2px 8px rgba(153,27,27,0.15)}
+.body{background:#fff;border:2px solid #991b1b;border-top:none;border-radius:0 0 10px 10px;padding:10px 12px;min-height:auto}
+label{display:block;font-size:11px;color:#292524;margin-bottom:2px;font-weight:700}
+label .req{color:#dc2626;font-weight:800;margin-left:3px}
+input[type=text],input[type=tel],input[type=number]{width:100%;border:2px solid #a8a29e;border-radius:6px;padding:6px 8px;font-size:14px;font-weight:600;color:#000;outline:none;background:#fff;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04);transition:.15s}
+input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0 0 3px rgba(41,37,36,0.15)}
+.field-customer,.field-furigana,.field-phone,.field-address,.field-note{background:#fff !important;border-color:#a8a29e !important}
+.field-customer:focus,.field-furigana:focus,.field-phone:focus,.field-address:focus,.field-note:focus{border-color:#292524 !important;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0 0 3px rgba(41,37,36,0.15) !important}
+.field-staff{background:#fff !important;border-color:#a8a29e !important;cursor:pointer;color:#000}
+.field-staff:focus{border-color:#292524 !important;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0 0 3px rgba(41,37,36,0.15) !important}
+/* 担当者ポップアップ */
+.staff-wrap{position:relative}
+.staff-popup{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:2px solid #ddd6fe;border-radius:10px;box-shadow:0 8px 24px rgba(91,33,182,0.18);z-index:100;padding:8px;min-width:220px}
+.staff-popup-title{font-size:10px;color:#7c3aed;font-weight:700;margin-bottom:4px;padding-bottom:3px;border-bottom:1px solid #ede9fe}
+.staff-list{max-height:140px;overflow-y:auto;margin-bottom:6px}
+.staff-item{display:flex;gap:4px;margin-bottom:3px}
+.staff-del{width:32px;height:32px;background:linear-gradient(180deg,#fff,#fee2e2);border:1px solid #fecaca;border-radius:6px;color:#dc2626;cursor:pointer;font-size:16px;font-weight:700;box-shadow:0 2px 0 #fecaca;transition:.1s;touch-action:manipulation}
+.staff-del:hover{background:linear-gradient(180deg,#fee2e2,#fecaca);color:#b91c1c}
+.staff-del:active{transform:translateY(2px);box-shadow:0 0 0 #fecaca}
+.staff-pick{flex:1;padding:8px 10px;background:linear-gradient(180deg,#fff,#faf5ff);border:1px solid #ede9fe;border-radius:6px;font-size:13px;color:#5b21b6;cursor:pointer;text-align:left;font-weight:600;transition:.1s;box-shadow:0 2px 0 #ddd6fe;touch-action:manipulation;min-height:32px}
+.staff-pick:hover{background:linear-gradient(180deg,#faf5ff,#f3e8ff)}
+.staff-pick:active{transform:translateY(2px);box-shadow:0 0 0 #ddd6fe}
+.staff-item.selected .staff-pick{background:linear-gradient(180deg,#ddd6fe,#c4b5fd);border-color:#a78bfa;color:#4c1d95}
+.staff-empty{font-size:11px;color:#a8a29e;text-align:center;padding:8px}
+.staff-add-row{display:flex;gap:4px;padding-top:6px;border-top:1px solid #ede9fe}
+.staff-add-row input{flex:1;border:2px solid #ede9fe;border-radius:6px;padding:5px 8px;font-size:12px;outline:none}
+.staff-add-row input:focus{border-color:#c4b5fd}
+.staff-add-btn{padding:5px 10px;background:linear-gradient(180deg,#a78bfa,#8b5cf6);color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 0 #7c3aed;transition:.1s}
+.staff-add-btn:active{transform:translateY(2px);box-shadow:0 0 0 #7c3aed}
+.staff-close-row{text-align:right;margin-top:4px}
+.staff-close{padding:3px 10px;background:#f5f5f4;border:none;border-radius:5px;font-size:10px;color:#78716c;cursor:pointer}
+.staff-close:hover{background:#e7e5e4}
+.row{display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.col{flex:1;min-width:100px}
+.no-badge{display:inline-block;background:linear-gradient(180deg,#b91c1c,#7f1d1d);color:#fff;font-size:16px;font-weight:700;font-family:monospace;letter-spacing:1px;padding:7px 14px;border-radius:8px;margin-bottom:8px;box-shadow:0 2px 4px rgba(127,29,29,0.25)}
+.no-hint{font-size:11px;color:#78716c;margin-left:8px;vertical-align:middle}
+.date-btns{display:flex;gap:4px}
+.date-btn{flex:1;padding:6px 4px;border-radius:8px;font-size:12px;font-weight:700;border:none;background:linear-gradient(180deg,#fff,#fafaf9);color:#78716c;cursor:pointer;transition:.1s;box-shadow:0 3px 0 #e7e5e4,0 4px 6px rgba(0,0,0,0.05);position:relative;top:0}
+.date-btn:hover{background:linear-gradient(180deg,#fafaf9,#f5f5f4)}
+.date-btn:active{top:3px;box-shadow:0 0 0 #e7e5e4,0 1px 2px rgba(0,0,0,0.08)}
+.date-btn.active{background:linear-gradient(180deg,#dc2626,#991b1b);color:#fff;box-shadow:0 3px 0 #7f1d1d,0 4px 6px rgba(127,29,29,0.3)}
+.date-btn.active:active{top:3px;box-shadow:0 0 0 #7f1d1d,0 1px 2px rgba(127,29,29,0.2)}
+
+/* カテゴリタブ */
+.cat-tabs{display:flex;gap:3px;margin-top:8px;margin-bottom:0;border-bottom:none}
+.cat-tab{flex:1;padding:9px 4px;border:2px solid #a8a29e;border-bottom:none;background:linear-gradient(180deg,#fafaf9,#d6d3d1);color:#292524;cursor:pointer;font-size:13px;font-weight:800;border-radius:8px 8px 0 0;transition:.1s;position:relative;display:flex;align-items:center;justify-content:center;gap:5px}
+.cat-tab:hover{background:linear-gradient(180deg,#fff,#fafaf9);color:#000}
+.cat-tab.active{background:#fff;color:#000;z-index:2;border-color:#292524;position:relative;top:1px;border-bottom:2px solid #fff}
+.cat-tab-badge{background:#dc2626;color:#fff;font-size:11px;padding:1px 7px;border-radius:10px;font-weight:800;min-width:20px;text-align:center}
+.cat-tab.active.cat-tab-kagami{border-color:#991b1b;color:#991b1b}
+.cat-tab.active.cat-tab-komochi{border-color:#166534;color:#166534}
+.cat-tab.active.cat-tab-komochiKo{border-color:#1e40af;color:#1e40af}
+.cat-tab.active.cat-tab-namako{border-color:#0f766e;color:#0f766e}
+.cat-card.cat-namako{border-color:#0f766e;background:linear-gradient(180deg,#f0fdfa,#fff)}
+.sum-section-namako{border-color:#0f766e}
+.sum-section-namako .sum-section-head{background:#0f766e}
+.sum-section-namako .sum-section-total{color:#0f766e}
+.cat-shou-namako{border-color:#0f766e;box-shadow:0 4px 0 #0f766e,0 5px 10px rgba(15,118,110,0.2);background:linear-gradient(180deg,#fff,#f0fdfa)}
+.cat-shou-namako .cat-shou-label,.cat-shou-namako .cat-shou-val{color:#0f766e}
+.cat-tab.active.cat-tab-anmochi{border-color:#7c2d12;color:#7c2d12}
+.cat-card.cat-anmochi{border-color:#7c2d12;background:linear-gradient(180deg,#fff7ed,#fff)}
+.sum-section-anmochi{border-color:#7c2d12}
+.sum-section-anmochi .sum-section-head{background:#7c2d12}
+.sum-section-anmochi .sum-section-total{color:#7c2d12}
+.cat-shou-anmochi{border-color:#7c2d12;box-shadow:0 4px 0 #7c2d12,0 5px 10px rgba(124,45,18,0.2);background:linear-gradient(180deg,#fff,#fff7ed)}
+.cat-shou-anmochi .cat-shou-label,.cat-shou-anmochi .cat-shou-val{color:#7c2d12}
+.cat-tab.active.cat-tab-sanpou{border-color:#92400e;color:#92400e}
+.cat-tab.active.cat-tab-custom{border-color:#6b21a8;color:#6b21a8}
+.cat-tab-label{white-space:nowrap}
+
+/* カテゴリカード */
+.cat-card{border:2px solid #292524;border-top:none;border-radius:0 0 10px 10px;padding:10px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.08);margin-bottom:8px;min-height:130px}
+.cat-card.cat-kagami{border-color:#991b1b;background:linear-gradient(180deg,#fef2f2,#fff)}
+.cat-card.cat-komochi{border-color:#166534;background:linear-gradient(180deg,#f0fdf4,#fff)}
+.cat-card.cat-komochiKo{border-color:#1e40af;background:linear-gradient(180deg,#eff6ff,#fff)}
+.cat-card.cat-sanpou{border-color:#92400e;background:linear-gradient(180deg,#fffbeb,#fff)}
+.cat-card.cat-custom{border-color:#6b21a8;background:linear-gradient(180deg,#faf5ff,#fff)}
+
+.grid{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.grid-custom{flex-direction:column;gap:4px}
+.grp-break{flex-basis:100%;height:0}
+.num-wrap{display:flex;flex-direction:column;align-items:center;min-width:96px;border-radius:10px;padding:5px 4px 7px;border:1px solid #e7e5e4;background:#fafaf9}
+.num-label{font-size:13px;color:#1c1917;margin-bottom:4px;font-weight:800;letter-spacing:.5px}
+/* 升（大きいサイズ）：落ち着いた藍 */
+.tone-a{background:#eef2f7;border-color:#b9c6d6}.tone-a .num-label{color:#1e3a5f}
+/* 合（小さいサイズ）：生成り */
+.tone-b{background:#f7f4ee;border-color:#ddd3c2}.tone-b .num-label{color:#5b4a32}
+/* 個取：若竹 */
+.tone-c{background:#eef5ef;border-color:#b8d1bd}.tone-c .num-label{color:#2f5d3a}
+/* 個数：薄墨 */
+.tone-k{background:#f3f3f1;border-color:#cfcfca}.tone-k .num-label{color:#3f3f3a}
+/* なまこ餅：棒の太さで色分け */
+.tone-n2{background:#faf3e8;border-color:#e2cda6}.tone-n2 .num-label{color:#7a5522}
+.tone-n3{background:#edf3f6;border-color:#b7cbd6}.tone-n3 .num-label{color:#2d5266}
+.tone-n5{background:#f2eff5;border-color:#cbc1d8}.tone-n5 .num-label{color:#4d3d66}
+/* あんもち */
+.tone-w{background:#fbfbfa;border-color:#d6d3d1}.tone-w .num-label{color:#44403c}
+.tone-y{background:#eef2ea;border-color:#bccbb0}.tone-y .num-label{color:#3f5a2e}
+/* 1升・5合など目立たせる欄：山吹（控えめ） */
+.num-hl{background:#fbefd5;border:2px solid #c99a3e;border-radius:10px;padding:4px 4px 6px}
+.num-hl .num-label{color:#7a4f0e;font-size:14px;font-weight:900}
+.num-ctrl{display:flex;align-items:center;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,0.08),inset 0 0 0 1px #e7e5e4}
+.num-ctrl button{width:30px;height:30px;border:none;font-size:16px;font-weight:700;color:#57534e;cursor:pointer;transition:.1s;position:relative;top:0}
+.num-ctrl button:first-child{background:linear-gradient(180deg,#fafaf9,#e7e5e4);box-shadow:inset 0 -2px 0 #d6d3d1}
+.num-ctrl button:first-child:hover{background:linear-gradient(180deg,#f5f5f4,#d6d3d1)}
+.num-ctrl button:first-child:active{top:1px;box-shadow:inset 0 1px 2px rgba(0,0,0,0.15)}
+.num-ctrl button:last-child{background:linear-gradient(180deg,#fafaf9,#e7e5e4);box-shadow:inset 0 -2px 0 #d6d3d1}
+.num-ctrl button:last-child:hover{background:linear-gradient(180deg,#f5f5f4,#d6d3d1)}
+.num-ctrl button:last-child:active{top:1px;box-shadow:inset 0 1px 2px rgba(0,0,0,0.15)}
+.num-ctrl input{width:42px;height:30px;text-align:center;border:none;font-size:14px;font-weight:700;color:#292524;outline:none;-webkit-appearance:none;-moz-appearance:textfield;background:#fafaf9;box-shadow:inset 0 2px 3px rgba(0,0,0,0.06)}
+.num-ctrl input::-webkit-outer-spin-button,.num-ctrl input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+.custom-row{display:flex;gap:6px;align-items:center}
+.custom-row span{font-size:11px;color:#a8a29e;width:24px;font-weight:600}
+.custom-row input:first-of-type{flex:1}
+.custom-row input:last-of-type{width:60px;text-align:center}
+
+.btn-row{display:flex;gap:6px;margin-top:8px}
+.btn-primary{flex:1;padding:12px;background:linear-gradient(180deg,#dc2626,#991b1b);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;transition:.1s;box-shadow:0 4px 0 #7f1d1d,0 6px 10px rgba(127,29,29,0.25);position:relative;top:0;letter-spacing:1px}
+.btn-primary:hover{background:linear-gradient(180deg,#b91c1c,#7f1d1d)}
+.btn-primary:active{top:4px;box-shadow:0 0 0 #7f1d1d,0 1px 3px rgba(127,29,29,0.2)}
+.btn-secondary{padding:12px 20px;background:linear-gradient(180deg,#fafaf9,#e7e5e4);color:#78716c;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;transition:.1s;box-shadow:0 4px 0 #d6d3d1,0 5px 6px rgba(0,0,0,0.06);position:relative;top:0}
+.btn-secondary:active{top:4px;box-shadow:0 0 0 #d6d3d1,0 1px 2px rgba(0,0,0,0.08)}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:12px;font-size:14px;font-weight:700;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,0.2);animation:toastIn .3s ease-out;max-width:90%;text-align:center}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+.toast-ok{background:linear-gradient(180deg,#10b981,#059669);color:#fff;border:2px solid #047857}
+.toast-warn{background:linear-gradient(180deg,#f59e0b,#d97706);color:#fff;border:2px solid #b45309}
+.msg{padding:8px 12px;border-radius:8px;font-size:12px;font-weight:600;margin-bottom:6px}
+@keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.msg-ok{background:linear-gradient(180deg,#d1fae5,#a7f3d0);color:#065f46}
+.msg-warn{background:linear-gradient(180deg,#fef3c7,#fde68a);color:#92400e}
+
+.search-wrap{position:relative;flex:1;min-width:180px}
+.search-wrap input{padding-left:30px}
+.search-go{padding:8px 14px;border:1px solid #44403c;background:#44403c;color:#fff;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+.search-clr{padding:8px 12px;border:1px solid #d6d3d1;background:#fff;color:#57534e;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.search-icon{position:absolute;left:9px;top:9px;font-size:14px;color:#a8a29e}
+.reload-btn{padding:7px 12px;background:linear-gradient(180deg,#3b82f6,#2563eb);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #1e40af;transition:.1s}
+.reload-btn:hover{background:linear-gradient(180deg,#2563eb,#1d4ed8)}
+.reload-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1e40af}
+.sort-btns{display:flex;gap:4px}
+.sort-btn{padding:5px 10px;border-radius:6px;font-size:11px;font-weight:600;border:none;cursor:pointer;transition:.1s;position:relative;top:0}
+.sort-btn.active{background:linear-gradient(180deg,#a8a29e,#78716c);color:#fff;box-shadow:0 2px 0 #57534e}
+.sort-btn:not(.active){background:linear-gradient(180deg,#fff,#fafaf9);color:#78716c;box-shadow:0 2px 0 #e7e5e4}
+.sort-btn:active{top:2px;box-shadow:0 0 0 currentColor}
+.order-card{border:2px solid #a8a29e;border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.order-card:hover{border-color:#292524;box-shadow:0 2px 6px rgba(0,0,0,0.1)}
+.order-top{display:flex;justify-content:space-between;align-items:flex-start}
+.order-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tag-no{font-family:monospace;font-size:12px;background:#292524;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700}
+.paid-btns{display:flex;gap:4px}
+.paid-btn{padding:7px 10px;border-radius:8px;font-size:13px;font-weight:800;border:none;cursor:pointer;background:linear-gradient(180deg,#fff,#fafaf9);color:#78716c;box-shadow:0 3px 0 #e7e5e4;position:relative;top:0;white-space:nowrap}
+.paid-btn:active{top:3px;box-shadow:none}
+.paid-btn.no.active{background:linear-gradient(180deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 3px 0 #7f1d1d}
+.paid-btn.yes.active{background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;box-shadow:0 3px 0 #14532d}
+.tag-paid{font-size:12px;font-weight:800;padding:2px 10px;border-radius:12px;border:none;cursor:pointer}
+.tag-paid.yes{background:#15803d;color:#fff}
+.tag-paid.no{background:#fff;color:#b91c1c;border:2px solid #b91c1c}
+.tag-slip{font-family:monospace;font-size:12px;background:#1e3a8a;color:#fff;padding:2px 8px;border-radius:4px;font-weight:700}
+.field-slip{font-family:monospace;font-size:22px !important;font-weight:800;letter-spacing:2px;border:3px solid #1e3a8a !important;background:#eff6ff !important;color:#1e3a8a}
+.no-col{flex:0 0 240px;min-width:190px}
+.no-lbl{font-size:14px !important;color:#1e3a8a !important;font-weight:900}
+.no-sub{display:inline;margin-left:4px;font-size:10px;color:#64748b;font-weight:600}
+.date-note{display:block;font-size:10px;font-weight:700;opacity:.85}
+.sec-label{font-size:12px;font-weight:700;color:#292524;margin:8px 0 2px}
+.sec-hint{font-size:10px;font-weight:400;color:#a8a29e}
+.cat-tab:focus,.date-btn:focus,.paid-btn:focus,.btn-primary:focus,.staff-pick:focus{outline:3px solid #f59e0b;outline-offset:1px}
+.am-btn{padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;border:2px dashed #fbbf24;background:#fff;color:#a16207;cursor:pointer;white-space:nowrap}
+.am-btn.active{background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#000;border:2px solid #b45309;box-shadow:0 3px 0 #b45309}
+.am-btn:focus{outline:3px solid #f59e0b;outline-offset:1px}
+.am-filter{display:flex;gap:3px}
+.am-f-pm.active{background:#1e3a8a !important;border-color:#1e3a8a !important;color:#fff !important}
+.am-f{padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid #fbbf24;background:#fff;color:#a16207;cursor:pointer;white-space:nowrap}
+.am-f.active{background:#f59e0b;color:#000;border-color:#b45309}
+.am-f-pm{border-color:#93c5fd;color:#1e3a8a}
+.tag-am{font-size:12px;font-weight:800;background:#fcd34d;color:#000;padding:2px 8px;border-radius:12px}
+.tag-date{font-size:12px;background:#991b1b;color:#fff;padding:2px 10px;border-radius:12px;font-weight:700}
+.order-name{font-weight:800;font-size:15px;color:#000}
+.order-furi{font-size:12px;color:#57534e;font-weight:600}
+.order-meta{margin-top:4px;font-size:12px;color:#292524;font-weight:600}
+.order-items{margin-top:4px;font-size:12px;color:#000;line-height:1.5;font-weight:600}
+.order-note{margin-top:4px;font-size:12px;color:#000;background:#fffbeb;border-left:4px solid #f59e0b;padding:4px 8px;border-radius:0 4px 4px 0;line-height:1.4;font-weight:600}
+.del-btn{background:none;border:none;color:#a8a29e;font-size:20px;cursor:pointer;padding:0 6px;font-weight:700}
+.del-btn:hover{color:#dc2626}
+.card-actions{display:flex;align-items:center;gap:4px}
+.edit-btn{padding:5px 10px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 0 #d97706;transition:.1s;white-space:nowrap}
+.edit-btn:hover{background:linear-gradient(180deg,#f59e0b,#d97706)}
+.edit-btn:active{transform:translateY(2px);box-shadow:0 0 0 #d97706}
+
+/* 編集モードバー */
+.edit-mode-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(180deg,#fef3c7,#fde68a);border:2px solid #f59e0b;border-radius:10px;padding:8px 12px;margin-bottom:10px;box-shadow:0 2px 4px rgba(245,158,11,0.2)}
+.edit-mode-label{font-size:13px;font-weight:800;color:#92400e}
+.edit-slip-lbl{display:flex;white-space:nowrap;align-items:center;gap:6px;font-size:14px;font-weight:900;color:#92400e;margin:0}
+.edit-slip{width:150px;font-family:monospace;font-size:20px !important;font-weight:800;padding:6px 10px !important;border:3px solid #d97706 !important;border-radius:8px;background:#fff}
+.edit-mode-customer{font-size:13px;font-weight:700;color:#000;flex:1}
+.no-badge-edit{background:linear-gradient(180deg,#f59e0b,#d97706);box-shadow:0 2px 4px rgba(217,119,6,0.3)}
+.edit-cancel-btn{padding:5px 12px;background:#fff;color:#92400e;border:2px solid #f59e0b;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer}
+.edit-cancel-btn:hover{background:#fffbeb}
+.btn-edit-save{background:linear-gradient(180deg,#f59e0b,#d97706) !important;box-shadow:0 4px 0 #b45309,0 6px 10px rgba(217,119,6,0.25) !important}
+.btn-edit-save:hover{background:linear-gradient(180deg,#d97706,#b45309) !important}
+.btn-edit-save:active{box-shadow:0 0 0 #b45309,0 1px 3px rgba(217,119,6,0.2) !important}
+.empty{text-align:center;padding:50px;color:#a8a29e;font-size:13px}
+
+/* === 製造指示書 === */
+.sum-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.sum-stat{border:2px solid #e7e5e4;border-radius:10px;padding:10px;text-align:center;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,0.04)}
+.sum-stat-label{font-size:11px;color:#57534e;font-weight:600;margin-bottom:3px}
+.sum-stat-val{font-size:24px;font-weight:800;color:#000;line-height:1}
+.sum-stat-val small{font-size:13px;color:#57534e;margin-left:2px;font-weight:600}
+.sum-stat-main{background:linear-gradient(180deg,#fef2f2,#fee2e2);border-color:#fca5a5}
+.sum-stat-main .sum-stat-val{color:#991b1b}
+
+/* カテゴリ別升合計（強調） */
+.cat-shou-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.cat-shou{border:3px solid #292524;border-radius:10px;padding:14px 10px;text-align:center;background:#fff;box-shadow:0 4px 0 #292524,0 5px 10px rgba(0,0,0,0.1);position:relative}
+.cat-shou-label{font-size:13px;font-weight:800;color:#000;margin-bottom:4px;letter-spacing:1px}
+.cat-shou-val{font-size:30px;font-weight:900;color:#000;line-height:1}
+.cat-shou-val small{font-size:16px;color:#292524;margin-left:3px;font-weight:700}
+.cat-shou-kagami{border-color:#991b1b;box-shadow:0 4px 0 #991b1b,0 5px 10px rgba(153,27,27,0.2);background:linear-gradient(180deg,#fff,#fef2f2)}
+.cat-shou-kagami .cat-shou-label,.cat-shou-kagami .cat-shou-val{color:#991b1b}
+.cat-shou-komochi{border-color:#166534;box-shadow:0 4px 0 #166534,0 5px 10px rgba(22,101,52,0.2);background:linear-gradient(180deg,#fff,#f0fdf4)}
+.cat-shou-komochi .cat-shou-label,.cat-shou-komochi .cat-shou-val{color:#166534}
+.cat-shou-sanpou{border-color:#92400e;box-shadow:0 4px 0 #92400e,0 5px 10px rgba(146,64,14,0.2);background:linear-gradient(180deg,#fff,#fffbeb)}
+.cat-shou-sanpou .cat-shou-label,.cat-shou-sanpou .cat-shou-val{color:#92400e}
+
+/* カテゴリ別詳細セクション */
+.sum-section{border:2px solid #292524;border-radius:10px;margin-bottom:10px;background:#fff;overflow:hidden}
+.sum-section-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#292524;color:#fff;font-weight:800;font-size:14px}
+.sum-section-name{letter-spacing:1px}
+.sum-section-total{font-size:16px;background:#fff;color:#000;padding:2px 12px;border-radius:6px;font-weight:900}
+.sum-section-kagami{border-color:#991b1b}
+.sum-section-kagami .sum-section-head{background:#991b1b}
+.sum-section-kagami .sum-section-total{color:#991b1b}
+.sum-section-komochi{border-color:#166534}
+.sum-section-komochi .sum-section-head{background:#166534}
+.sum-section-komochi .sum-section-total{color:#166534}
+.sum-section-komochiKo{border-color:#1e40af}
+.sum-section-komochiKo .sum-section-head{background:#1e40af}
+.sum-section-komochiKo .sum-section-total{color:#1e40af}
+.sum-section-sanpou{border-color:#92400e}
+.sum-section-sanpou .sum-section-head{background:#92400e}
+.sum-section-sanpou .sum-section-total{color:#92400e}
+.sum-section-custom{border-color:#6b21a8}
+.sum-section-custom .sum-section-head{background:#6b21a8}
+
+.sum-table{width:100%;font-size:13px;border-collapse:collapse;margin:0}
+.sum-table th{text-align:left;font-size:12px;color:#292524;font-weight:700;padding:6px 10px;border-bottom:2px solid #292524;background:#fafaf9}
+.sum-table th:not(:first-child){text-align:right}
+.sum-table td{padding:6px 10px;border-bottom:1px solid #e7e5e4;color:#000;font-weight:600}
+.sum-table td:not(:first-child){text-align:right}
+.sum-table tr:last-child td{border-bottom:none}
+.sum-table tr.subtotal{background:#fafaf9;border-top:2px solid #292524}
+.sum-table tr.subtotal td{font-weight:800;color:#000;font-size:14px;border-bottom:none;padding:8px 10px}
+
+.ko-box{background:#fffbeb;border:2px solid #fbbf24;border-radius:10px;padding:10px 14px;font-size:14px;color:#000;margin-top:10px;font-weight:700}
+.ko-box b{color:#92400e;font-size:18px}
+.footer{text-align:center;font-size:10px;color:#d6d3d1;margin-top:4px;padding-bottom:8px}
+.clear-all{font-size:11px;color:#fca5a5;background:none;border:none;cursor:pointer}
+.clear-all:hover{color:#ef4444}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}.col{min-width:100%}}
+.print-btn{padding:7px 12px;background:linear-gradient(180deg,#57534e,#292524);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #1c1917;transition:.1s;margin-left:4px}
+.print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
+.print-title{display:none}
+.print-only{display:none}
+.year-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;padding:6px 8px;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:10px}
+.year-lbl{font-size:12px;font-weight:800;color:#57534e;margin-right:2px}
+.year-btn{padding:6px 12px;border:1px solid #d6d3d1;background:#fff;border-radius:8px;font-size:12px;font-weight:700;color:#44403c;cursor:pointer}
+.year-btn.active{background:#44403c;color:#fff;border-color:#44403c}
+.year-tool{padding:6px 12px;border:1px solid #a8a29e;background:#fff;border-radius:8px;font-size:12px;font-weight:700;color:#1c1917;cursor:pointer}
+.year-arc{border-color:#b45309;color:#92400e;background:#fffbeb}
+.ro-note{margin:-4px 0 10px;padding:6px 10px;border-radius:8px;background:#eef2f7;color:#1e3a5f;font-size:12px;font-weight:700}
+.no-warn{font-size:12px;font-weight:800;color:#dc2626;min-height:0;margin-top:2px}
+.form-sum{margin:8px 0 4px;border:2px solid #292524;border-radius:10px;padding:8px 12px;background:#fffbeb}
+.fs-head{font-size:12px;font-weight:800;color:#57534e;margin-bottom:4px}
+.fs-row{font-size:15px;font-weight:700;color:#000;padding:2px 0}
+.fs-cat{display:inline-block;min-width:118px;font-size:13px;color:#991b1b;font-weight:800;margin-right:6px}
+.fs-total{margin-top:4px;padding-top:4px;border-top:1px dashed #a8a29e;font-size:15px;font-weight:900;color:#991b1b;text-align:right}
+.fs-empty{font-size:13px;color:#a8a29e}
+.gyou-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0;border-bottom:3px solid #991b1b}
+.gyou-tab{flex:1;min-width:56px;padding:9px 2px 7px;border-radius:8px 8px 0 0;font-size:15px;font-weight:800;border:2px solid #d6d3d1;border-bottom:none;background:#fafaf9;color:#57534e;cursor:pointer;line-height:1.1}
+.gyou-tab small{display:block;font-size:10px;font-weight:600;color:#a8a29e;margin-top:2px}
+.gyou-tab.active{background:#991b1b;color:#fff;border-color:#991b1b}
+.gyou-tab.active small{color:#fecaca}
+.gyou-tab.empty{opacity:.45}
+.list-print-bar{display:flex;gap:6px;justify-content:flex-end;margin:8px 0}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;align-items:start}
+.sum-grid .sum-section{margin-bottom:0}
+.pt{width:100%;border-collapse:collapse;font-size:10pt;color:#000}
+.pt th,.pt td{border:1px solid #000;padding:4px 5px;vertical-align:top;text-align:left}
+.pt th{background:#e7e5e4;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pt thead{display:table-header-group}
+.pt tr{break-inside:avoid;page-break-inside:avoid}
+.pt .c-no{width:20mm;font-size:16pt;font-weight:900;text-align:center;vertical-align:middle;letter-spacing:.5px}
+.pt .c-slip{width:16mm;font-family:monospace}
+.pt .c-date{width:13mm}
+.pt .c-chk{width:9mm;text-align:center}
+.pt th.c-no{font-size:9pt;font-weight:700;letter-spacing:0}
+.pt .c-name{width:44mm}
+.pt .c-name .nm{display:block;font-size:13pt;font-weight:900;line-height:1.25}
+.pt .c-tel{width:30mm;white-space:nowrap}
+.pt .furi{display:block;font-size:8pt;color:#444}
+.pt-head{font-size:14pt;font-weight:800;border-bottom:3px double #000;padding-bottom:4px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:flex-end}
+.pt-head small{font-size:9pt;font-weight:600}
+.pt-sum{font-size:10pt;margin:0 0 6px}
+.pt-page+.pt-page{break-before:page;page-break-before:always}
+@page{size:A4 portrait;margin:10mm}
+/* 納品書（アスクル3枚複写・182×128mm）ドットプリンター印字 */
+@page slip{size:182mm 128mm;margin:0}
+#slipPrint{display:none}
+.slip-sheet{page:slip;position:relative;width:182mm;height:128mm;overflow:hidden;font-family:"MS Gothic","Osaka-Mono","Noto Sans Mono CJK JP",monospace;color:#000;break-after:page;page-break-after:always}
+.slip-sheet:last-child{break-after:auto;page-break-after:auto}
+.slip-sheet .f{position:absolute;white-space:nowrap;line-height:1}
+.slip-sheet .bg{position:absolute;left:0;top:0;width:182mm;height:128mm}
+body.slip-mode .fit-wrap{display:none !important}
+body.slip-mode #slipPrint{display:block}
+@media print{
+  .print-only{display:block !important}
+  .screen-only,.gyou-tabs,.list-print-bar,.year-bar,.ro-note{display:none !important}
+  .sum-grid{grid-template-columns:1fr 1fr;gap:6px}
+  .sum-stats{gap:6px;margin-bottom:6px}
+  .sum-stat{padding:6px;box-shadow:none}
+  .cat-shou-grid{gap:6px;margin-bottom:8px}
+  .cat-shou{padding:8px;box-shadow:none !important}
+  .sum-table td,.sum-table th{padding:4px 8px}
+  .sum-section-head{padding:5px 10px}
+  .fit-wrap{transform:none !important}
+  .wrap{max-width:100%;padding:0}
+  .header,.tabs,.footer,.btn-row,.search-wrap,.sort-btns,.del-btn,.clear-all,.no-badge,.btn-primary,.btn-secondary,.cat-tabs,.date-btns,.reload-btn,.print-btn,.am-filter,.edit-btn,.card-actions,.toast{display:none !important}
+  .body{border:none;min-height:auto;padding:0}
+  .print-title{display:block;font-size:16px;font-weight:800;color:#000;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:12px}
+  .sum-section,.cat-shou,.order-card{break-inside:avoid;page-break-inside:avoid;box-shadow:none}
+  .sum-section-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+<div class="fit-wrap" id="fitWrap">
+<div class="wrap">
+  <div class="header">
+    <h1>福壽堂本店 正月餅 受注管理 <span style="font-size:12px;background:#fff;color:#7f1d1d;border-radius:6px;padding:2px 8px;vertical-align:middle">改良版 v2</span></h1>
+    <p>餅米 1升 = 1.4kg ／ 出来上がり 2.0kg</p>
+  </div>
+  <div class="tabs">
+    <button class="active" onclick="APP.switchTab('input')">📝 注文入力画面</button>
+    <button onclick="APP.switchTab('list')">📋 日別注文一覧</button>
+    <button onclick="APP.switchTab('summary')">🏭 製造指示書</button>
+  </div>
+  <div class="body" id="content"></div>
+  <div class="footer" id="footer"></div>
+</div>
+</div>
+<div id="slipPrint"></div>
+<script>
+var APP = (function(){
+  var R=0.14, F=0.2;
+
+  // ===== サウンドフィードバック =====
+  var audioCtx=null;
+  function ac(){
+    if(!audioCtx){
+      try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
+    }
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  // メカニカルなカチッ音（ホワイトノイズ + バンドパス）
+  function soundClick(){
+    var c=ac(); if(!c)return;
+    var dur=0.025;
+    var buf=c.createBuffer(1, c.sampleRate*dur, c.sampleRate);
+    var data=buf.getChannelData(0);
+    for(var i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2);
+    var src=c.createBufferSource(); src.buffer=buf;
+    var bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=2500; bp.Q.value=8;
+    var g=c.createGain(); g.gain.value=0.5;
+    src.connect(bp); bp.connect(g); g.connect(c.destination);
+    src.start();
+  }
+  // +ボタン：高めのカチッ
+  function soundPlus(){
+    var c=ac(); if(!c)return;
+    var dur=0.03;
+    var buf=c.createBuffer(1, c.sampleRate*dur, c.sampleRate);
+    var data=buf.getChannelData(0);
+    for(var i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2);
+    var src=c.createBufferSource(); src.buffer=buf;
+    var bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=3500; bp.Q.value=10;
+    var g=c.createGain(); g.gain.value=0.5;
+    src.connect(bp); bp.connect(g); g.connect(c.destination);
+    src.start();
+  }
+  // −ボタン：低めのカチッ
+  function soundMinus(){
+    var c=ac(); if(!c)return;
+    var dur=0.03;
+    var buf=c.createBuffer(1, c.sampleRate*dur, c.sampleRate);
+    var data=buf.getChannelData(0);
+    for(var i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,2);
+    var src=c.createBufferSource(); src.buffer=buf;
+    var bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1500; bp.Q.value=10;
+    var g=c.createGain(); g.gain.value=0.5;
+    src.connect(bp); bp.connect(g); g.connect(c.destination);
+    src.start();
+  }
+  function beep(freq,dur,vol,type){
+    var c=ac(); if(!c)return;
+    var o=c.createOscillator(), g=c.createGain();
+    o.type=type||"sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(0, c.currentTime);
+    g.gain.linearRampToValueAtTime(vol||0.15, c.currentTime+0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime+dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(c.currentTime); o.stop(c.currentTime+dur);
+  }
+  function soundSuccess(){
+    beep(660,0.1,0.15,"sine");
+    setTimeout(function(){beep(880,0.1,0.15,"sine");},80);
+    setTimeout(function(){beep(1320,0.18,0.15,"sine");},160);
+  }
+  function soundWarn(){
+    beep(400,0.12,0.15,"square");
+    setTimeout(function(){beep(300,0.15,0.15,"square");},130);
+  }
+  var P={
+    komochi:{label:"小餅（升・合）",sizes:[{l:"1升",g:10,hl:1},{l:"2升",g:20},{l:"8合",g:8},{l:"5合",g:5},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"1升 50個取",g:10},{l:"1升 60個取",g:10},{l:"5合 50個取",g:5},{l:"5合 60個取",g:5},{l:"4合",g:4,hide:1},{l:"6合",g:6,hide:1},{l:"7合",g:7,hide:1},{l:"9合",g:9,hide:1}]},
+    komochiKo:{label:"小餅（個数）",sizes:[{l:"1個",g:0.25},{l:"5個",g:1.25},{l:"10個",g:2.5},{l:"20個",g:5},{l:"30個",g:7.5},{l:"40個",g:10}]},
+    kagami:{label:"お鏡餅",sizes:[{l:"1升",g:10,hl:1},{l:"8合",g:8},{l:"7合",g:7},{l:"6合",g:6},{l:"5合",g:5,hl:1},{l:"3合",g:3},{l:"2合",g:2},{l:"1合",g:1},{l:"1升5合",g:15},{l:"2升",g:20},{l:"3升",g:30},{l:"5升",g:50}]},
+    sanpou:{label:"三宝鏡",sizes:[{l:"1合",g:1},{l:"1合5勺",g:1.5},{l:"2合",g:2},{l:"3合",g:3},{l:"5合",g:5},{l:"1升",g:10},{l:"1升5合",g:15},{l:"2升",g:20}]},
+    namako:{label:"なまこ餅",sizes:[{l:"2合棒 えび",g:2},{l:"2合棒 のり",g:2},{l:"2合棒 豆",g:2},{l:"2合棒 うる",g:2},{l:"3合棒 えび",g:3},{l:"3合棒 のり",g:3},{l:"3合棒 豆",g:3},{l:"3合棒 うる",g:3},{l:"5合棒 えび",g:5},{l:"5合棒 のり",g:5},{l:"5合棒 豆",g:5},{l:"5合棒 うる",g:5}]},
+    anmochi:{label:"あんもち",sizes:[{l:"白",g:0},{l:"よもぎ",g:0}]}
+  };
+  var DATES=["12/28","12/29","12/30","12/31"];
+  // ===== GAS API設定 =====
+  var GAS_URL="https://script.google.com/macros/s/AKfycbzsxwKMe6Y3OFAnGhygc2IpP3RmWxJRY9rw1cmST7ljghu9ZJDJeifdyrtJAomshu3cFQ/exec";
+  var orders=[];      // 今年度（受付中）の注文
+  var allOrders=[];   // 保存済み年度も含む全注文
+  var viewYear="now"; // 表示中の年度（now=今年度）
+  var staffList=["臼井","パート"];
+  var isLoading=true;
+  var isSyncing=false;
+
+  // APIリクエスト（CORS回避のためtext/plainで送信）
+  function api(action, params){
+    params=params||{};
+    var body="action="+encodeURIComponent(action);
+    Object.keys(params).forEach(function(k){
+      body+="&"+encodeURIComponent(k)+"="+encodeURIComponent(params[k]);
+    });
+    return fetch(GAS_URL, {
+      method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:body,
+      redirect:"follow"
+    }).then(function(r){return r.json();});
+  }
+
+  // 初期データ読込（silent=trueなら読込画面を出さず裏で更新）
+  function loadAll(silent){
+    if(!silent){ isLoading=true; render(); }
+    else { isSyncing=true; render(); }
+    Promise.all([
+      api("list"),
+      api("listStaff")
+    ]).then(function(results){
+      var r1=results[0], r2=results[1];
+      if(r1.ok) setOrders(r1.orders||[]);
+      if(r2.ok) staffList=r2.staff||["臼井","パート"];
+      isLoading=false; isSyncing=false;
+      render();
+    }).catch(function(e){
+      isLoading=false; isSyncing=false;
+      showToast("⚠ 通信エラー："+e,"warn");
+      render();
+    });
+  }
+
+  var tab="input", dateFilter="全日", search="", sortBy="no", msg="";
+  var catTab="komochi"; // 商品カテゴリのアクティブタブ
+  var staffPopup=false;
+  var kanaBuf=[];
+  var form=emptyForm();
+  var editingId=null;
+  var amFilter="all"; // all | am（午前受取のみ） | pm（午後受取のみ）
+  function amOk(o){ return amFilter==="all"||(amFilter==="am"?!!o.am:!o.am); }
+  // 12/30は製造の都合で、午後の分に12/31の注文（午前受取）をすべて含める
+  function matchFilter(o){
+    if(dateFilter==="12/30"){
+      if(amFilter==="am") return o.date==="12/30"&&!!o.am;
+      if(amFilter==="pm") return (o.date==="12/30"&&!o.am)||o.date==="12/31";
+      return o.date==="12/30"||o.date==="12/31";
+    }
+    return (dateFilter==="全日"||o.date===dateFilter)&&amOk(o);
+  }
+  function amLabel(){
+    if(dateFilter==="12/30"){
+      if(amFilter==="am") return "午前受取のみ";
+      if(amFilter==="pm") return "午後受取＋12/31分";
+      return "午前＋午後＋12/31分";
+    }
+    return amFilter==="am"?"午前受取のみ":(amFilter==="pm"?"午後受取のみ":"");
+  }
+  var gyouFilter="全部", printAllGyou=false, sortDir=-1; // 1=昇順 -1=降順
+  var GYOU=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","他"];
+  // 特注名の全角・半角を統一（数字・英字・記号・カッコ・空白を半角に、空白は1つに）
+  function normName(s){ s=String(s||""); try{ s=s.normalize("NFKC"); }catch(e){} return s.replace(/\s+/g," ").trim(); }
+  // 50音順（ふりがな→無ければ名前、カタカナはひらがなにそろえ、空白は無視）
+  function kanaKey(o){ var s=normName(o.furigana||o.customer||"").replace(/\s+/g,""); return s.replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);}); }
+  function kanaSort(arr){ return arr.slice().sort(function(a,b){ var c=kanaKey(a).localeCompare(kanaKey(b),"ja"); return c||((a.no||0)-(b.no||0)); }); }
+  function gyouOf(o){ var g=gyou(o.furigana); if(g==="他"&&o.customer) g=gyou(o.customer); return g; }
+  function itemsText(o){
+    var items=[];
+    Object.keys(P).forEach(function(cat){
+      Object.keys(o.items&&o.items[cat]||{}).forEach(function(k){
+        var v=(o.items[cat]||{})[k];
+        if(v>0)items.push(P[cat].label.replace(/（.+）/,"")+' '+k+'×'+v);
+      });
+    });
+    (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(normName(c.n)+'×'+c.q);});
+    return items.join("、");
+  }
+  function printTable(arr,label){
+    var g=arr.reduce(function(a,o){return a+orderGou(o);},0);
+    var un=arr.filter(function(o){return !o.paid;}).length;
+    var am=arr.filter(function(o){return o.am;}).length;
+    var t='<div class="pt-page">';
+    t+='<div class="pt-head"><span>正月餅 注文一覧　'+(readOnly()?viewYear+'年度　':'')+label+'</span><small>'+(dateFilter==="全日"?"全日":dateFilter+"受渡")+(amLabel()?"・"+amLabel():"")+'　'+new Date().toLocaleString("ja-JP")+' 時点</small></div>';
+    t+='<div class="pt-sum">'+arr.length+'件　合計 '+(g/10).toFixed(1)+'升'+(am?'　☀午前 '+am+'件':'')+'　未入金 '+un+'件</div>';
+    t+='<table class="pt"><thead><tr><th class="c-name">お名前</th><th class="c-no">伝票No.</th><th class="c-date">受渡</th><th class="c-chk">午前</th><th class="c-chk">入金</th><th class="c-tel">電話</th><th>品目・備考</th></tr></thead><tbody>';
+    arr.forEach(function(o){
+      t+='<tr><td class="c-name"><span class="nm">'+esc(o.customer||"")+'</span>'+(o.furigana?'<span class="furi">'+esc(o.furigana)+'</span>':'')+'</td>';
+      t+='<td class="c-no">'+(o.no||"")+'</td><td class="c-date">'+(o.date||"")+'</td><td class="c-chk">'+(o.am?"☀":"")+'</td><td class="c-chk">'+(o.paid?"済":"未")+'</td><td class="c-tel">'+esc(o.phone||"")+'</td>';
+      t+='<td>'+esc(itemsText(o))+(o.note?'<br><small>📝'+esc(o.note)+'</small>':'')+'</td></tr>';
+    });
+    t+='</tbody></table></div>';
+    return t;
+  }
+  var focusNext=null; // 再描画後にフォーカスする欄
+  var DATE_NOTE={"12/31":"午前のみ"};
+
+  function emptyForm(){
+    var items={};
+    Object.keys(P).forEach(function(c){
+      items[c]={};
+      P[c].sizes.forEach(function(s){ items[c][s.l]=0; });
+    });
+    return {no:0,slip:"",customer:"",furigana:"",phone:"",address:"",note:"",paid:false,am:false,date:"12/30",staff:"",items:items,custom:[{n:"",q:0},{n:"",q:0},{n:"",q:0}]};
+  }
+
+  function save(){ /* 不要：APIで直接保存 */ }
+  function saveStaff(){ /* 不要：APIで直接保存 */ }
+  function nextNo(){ return orders.length>0 ? Math.max.apply(null,orders.map(function(o){return o.no||0}))+1 : 1; }
+  function noFmt(n){ return String(n||0).padStart(4,"0"); }
+  function isKana(s){ return /^[\u3040-\u309F\u30A0-\u30FFー]+$/.test(s)&&s.length>0; }
+  function extractKana(s){ return (s||"").replace(/[^\u3040-\u309F\u30A0-\u30FFー]/g,""); }
+  function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+  // 画面下部のトースト表示
+  function showToast(text,type){
+    var old=document.getElementById("appToast");
+    if(old)old.remove();
+    var t=document.createElement("div");
+    t.id="appToast";
+    t.className="toast "+(type==="ok"?"toast-ok":"toast-warn");
+    t.textContent=text;
+    document.body.appendChild(t);
+    setTimeout(function(){
+      if(t&&t.parentNode){
+        t.style.transition="opacity .3s";
+        t.style.opacity="0";
+        setTimeout(function(){t.parentNode&&t.remove();},300);
+      }
+    }, type==="ok"?2800:3500);
+  }
+
+  var rendering=false;
+  function render(){ rendering=true; try{ render0(); } finally { rendering=false; } }
+  function render0(){
+    var el=document.getElementById("content");
+    if(isLoading){
+      el.innerHTML='<div style="text-align:center;padding:60px 20px;color:#78716c"><div style="font-size:32px;margin-bottom:12px">⏳</div><div style="font-size:14px;font-weight:600">データ読み込み中...</div></div>';
+      document.getElementById("footer").textContent="クラウドから読み込み中...";
+      return;
+    }
+    if(tab==="input") renderInput(el);
+    else if(tab==="list") renderList(el);
+    else renderSummary(el);
+    var status=isSyncing?" 🔄 同期中...":" ✅ クラウド保存";
+    document.getElementById("footer").textContent="登録済み注文: "+orders.length+"件"+status;
+  }
+
+  function renderInput(el){
+    var nn=nextNo();
+    var isEdit=editingId!==null;
+    var h="";
+    if(isEdit){
+      h+='<div class="edit-mode-bar">';
+      h+='<span class="edit-mode-label">✏️ 編集モード</span>';
+      h+='<span class="no-badge no-badge-edit" style="margin-bottom:0">伝票No.'+noFmt(form.no)+'</span>';
+      h+='<span class="edit-mode-customer">'+(form.customer?esc(form.customer)+'様':'')+'</span>';
+      h+='<button class="edit-cancel-btn" onclick="APP.cancelEdit()">編集をやめる</button>';
+      h+='</div>';
+    }
+    var nk="onkeydown=\"APP.nextOnEnter(event,'";  // Enterで次の欄へ
+    // ① お客様情報（任意）：お客様名 → 電話番号 → ふりがな
+    h+='<div class="sec-label" style="margin-top:10px">①お客様・伝票No. <span class="sec-hint">（どれも空欄で登録できます）</span></div>';
+    h+='<div class="row" style="align-items:flex-end">';
+    h+='<div class="col"><label>お客様名</label><input type="text" class="field-customer" id="f-customer" value="'+esc(form.customer)+'" placeholder="例：山田太郎" oninput="APP.kanaInput(this,\'customer\',event)" onblur="APP.kanaInput(this,\'customer\',null,true)" '+nk+'f-phone\')"></div>';
+    h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-no\')"></div>';
+    h+='<div class="col no-col"><label class="no-lbl">伝票No.<span class="no-sub">（空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'f-furigana\')"><div id="no-warn" class="no-warn">'+noWarnText()+'</div></div>';
+    h+='</div>';
+    // ② 伝票No. → ③ 受渡日（＋午前受取）
+    var di=Math.max(0,DATES.indexOf(form.date));
+    h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
+    h+='<div class="col" style="flex:0 0 220px;min-width:170px"><label>ふりがな</label><input type="text" class="field-furigana" id="f-furigana" value="'+esc(form.furigana)+'" placeholder="やまだたろう" oninput="APP.kanaInput(this,\'furigana\',event)" onblur="APP.kanaInput(this,\'furigana\',null,true)" '+nk+'d-'+di+'\')"></div>';
+    h+='<div class="col"><label>②受渡日<span class="req">*</span></label><div class="date-btns">';
+    DATES.forEach(function(d,k){
+      h+='<button id="d-'+k+'" class="date-btn'+(form.date===d?" active":"")+'" onclick="APP.setDate(\''+d+'\')">'+d+(DATE_NOTE[d]?'<span class="date-note">'+DATE_NOTE[d]+'</span>':'')+'</button>';
+    });
+    h+='</div></div>';
+    h+='<div class="col" style="flex:0 0 auto;min-width:0"><label>受取時間 <span style="color:#a8a29e;font-weight:400">（任意）</span></label><button id="am-btn" class="am-btn'+(form.am?" active":"")+'" onclick="APP.toggleAm()">'+(form.am?"☀ 午前受取":"☀ 午前？")+'</button></div>';
+    h+='</div>';
+    // ④ 餅の種類と数量
+    h+='<div class="sec-label">④餅の種類と数量<span class="req">*</span> <span class="sec-hint">（種類を選んでEnter → 数量を入力、Tabで次のサイズ、Enterで次の種類へ）</span></div>';
+    h+='<div class="cat-tabs">';
+    var cats=Object.keys(P).concat(["custom"]);
+    cats.forEach(function(cat){
+      var cnt=0, lb;
+      if(cat==="custom"){ cnt=form.custom.reduce(function(a,c){return a+(c.n&&c.q>0?c.q:0);},0); lb="特注"; }
+      else { Object.keys(form.items[cat]).forEach(function(k){cnt+=form.items[cat][k]||0;}); lb=P[cat].label; }
+      h+='<button id="ct-'+cat+'" class="cat-tab cat-tab-'+cat+(catTab===cat?" active":"")+'" onclick="APP.setCatTab(\''+cat+'\',true)">';
+      h+='<span class="cat-tab-label">'+lb+'</span>';
+      h+='<span class="cat-tab-badge" id="cb-'+cat+'"'+(cnt>0?'':' style="display:none"')+'>'+cnt+'</span>';
+      h+='</button>';
+    });
+    h+='</div>';
+    h+='<div class="cat-card cat-'+catTab+'">';
+    if(catTab==="custom"){
+      h+='<div class="grid grid-custom">';
+      form.custom.forEach(function(c,i){
+        var last=i===form.custom.length-1;
+        h+='<div class="custom-row"><span>品'+(i+1)+'</span>';
+        h+='<input type="text" id="q-'+(i*2)+'" value="'+esc(c.n)+'" placeholder="品目名" oninput="APP.setCustomName('+i+',this.value)" '+nk+'q-'+(i*2+1)+'\')">';
+        h+='<input type="number" id="q-'+(i*2+1)+'" inputmode="numeric" value="'+c.q+'" oninput="APP.setCustomQty('+i+',parseInt(this.value)||0)" '+nk+(last?'btn-reg':'q-'+(i*2+2))+'\')">';
+        h+='</div>';
+      });
+      h+='</div>';
+    } else {
+      h+='<div class="grid">';
+      var nextCat=cats[cats.indexOf(catTab)+1];
+      var qk=0, lastTone="";
+      P[catTab].sizes.forEach(function(s){
+        var v=form.items[catTab][s.l]||0;
+        if(s.hide&&!v) return; // 以前のサイズは入力済みのときだけ表示
+        var k=qk++;
+        if(!s.hl){ var tn=toneOf(catTab,s); if(lastTone&&tn!==lastTone) h+='<div class="grp-break"></div>'; lastTone=tn; }
+        h+='<div class="num-wrap'+(s.hl?' num-hl':' tone-'+toneOf(catTab,s))+'">';
+        h+='<span class="num-label">'+s.l+'</span>';
+        h+='<div class="num-ctrl">';
+        h+='<button tabindex="-1" onclick="APP.setNum(\''+catTab+'\',\''+s.l+'\','+(v-1)+')">−</button>';
+        h+='<input type="number" inputmode="numeric" id="q-'+k+'" value="'+v+'" onfocus="this.select()" oninput="APP.typeNum(\''+catTab+'\',\''+s.l+'\',this.value)" onkeydown="APP.qtyKey(event,\''+(nextCat||"")+'\')">';
+        h+='<button tabindex="-1" onclick="APP.setNum(\''+catTab+'\',\''+s.l+'\','+(v+1)+')">+</button>';
+        h+='</div></div>';
+      });
+      h+='</div>';
+    }
+    h+='</div>';
+    h+='<div class="form-sum" id="form-sum">'+formSumHtml()+'</div>';
+    h+='<div class="row"><div class="col" style="flex:0 0 auto;min-width:0"><label>入金</label><div class="paid-btns"><button id="p-no" class="paid-btn no'+(!form.paid?" active":"")+'" onclick="APP.setPaid(false)">未入金</button><button id="p-yes" class="paid-btn yes'+(form.paid?" active":"")+'" onclick="APP.setPaid(true)">入金済</button></div></div></div>';
+    h+='<div class="btn-row">';
+    if(isEdit){
+      h+='<button id="btn-reg" class="btn-primary btn-edit-save" onclick="APP.addOrder()">💾 変更を保存（伝票No.'+noFmt(form.no)+'）</button>';
+      h+='<button class="btn-secondary" onclick="APP.cancelEdit()">キャンセル</button>';
+    } else {
+      h+='<button id="btn-reg" class="btn-primary" onclick="APP.addOrder()">📝 注文を登録</button>';
+      h+='<button class="btn-secondary" onclick="APP.clearForm()">クリア</button>';
+    }
+    h+='</div>';
+    el.innerHTML=h;
+    setupIME();
+    if(focusNext){ var fe=document.getElementById(focusNext); focusNext=null; if(fe){ fe.focus(); if(fe.select) try{fe.select();}catch(e){} } }
+  }
+
+  function setupIME(){
+    var inp=document.getElementById("f-customer");
+    if(!inp)return;
+    inp.addEventListener("compositionstart",function(){kanaBuf=[];});
+    inp.addEventListener("compositionupdate",function(e){kanaBuf.push(e.data||"");});
+    inp.addEventListener("compositionend",function(){
+      var reading="";
+      for(var i=kanaBuf.length-1;i>=0;i--){
+        if(isKana(kanaBuf[i])){reading=kanaBuf[i];break;}
+      }
+      if(!reading){
+        var best="";
+        kanaBuf.forEach(function(entry){var k=extractKana(entry);if(k.length>best.length)best=k;});
+        reading=best;
+      }
+      if(reading){
+        form.furigana+=reading;
+        var fi=document.getElementById("f-furigana");
+        if(fi)fi.value=form.furigana;
+      }
+      kanaBuf=[];
+    });
+  }
+
+  // ローマ字→ひらがな変換（英字入力モードのままでも、かなになる）
+  var RK={a:"あ",i:"い",u:"う",e:"え",o:"お",ka:"か",ki:"き",ku:"く",ke:"け",ko:"こ",ga:"が",gi:"ぎ",gu:"ぐ",ge:"げ",go:"ご",sa:"さ",si:"し",shi:"し",su:"す",se:"せ",so:"そ",za:"ざ",zi:"じ",ji:"じ",zu:"ず",ze:"ぜ",zo:"ぞ",ta:"た",ti:"ち",chi:"ち",tu:"つ",tsu:"つ",te:"て",to:"と",da:"だ",di:"ぢ",du:"づ",de:"で",do:"ど",na:"な",ni:"に",nu:"ぬ",ne:"ね",no:"の",ha:"は",hi:"ひ",hu:"ふ",fu:"ふ",he:"へ",ho:"ほ",ba:"ば",bi:"び",bu:"ぶ",be:"べ",bo:"ぼ",pa:"ぱ",pi:"ぴ",pu:"ぷ",pe:"ぺ",po:"ぽ",ma:"ま",mi:"み",mu:"む",me:"め",mo:"も",ya:"や",yu:"ゆ",yo:"よ",ra:"ら",ri:"り",ru:"る",re:"れ",ro:"ろ",wa:"わ",wo:"を","n'":"ん",xa:"ぁ",xi:"ぃ",xu:"ぅ",xe:"ぇ",xo:"ぉ",la:"ぁ",li:"ぃ",lu:"ぅ",le:"ぇ",lo:"ぉ",xya:"ゃ",xyu:"ゅ",xyo:"ょ",lya:"ゃ",lyu:"ゅ",lyo:"ょ",xtu:"っ",ltu:"っ",fa:"ふぁ",fi:"ふぃ",fe:"ふぇ",fo:"ふぉ",ja:"じゃ",ju:"じゅ",je:"じぇ",jo:"じょ",sha:"しゃ",shu:"しゅ",she:"しぇ",sho:"しょ",cha:"ちゃ",chu:"ちゅ",che:"ちぇ",cho:"ちょ",tya:"ちゃ",tyu:"ちゅ",tyo:"ちょ",cya:"ちゃ",cyu:"ちゅ",cyo:"ちょ",dya:"ぢゃ",dyu:"ぢゅ",dyo:"ぢょ",thi:"てぃ",dhi:"でぃ","-":"ー"};
+  ["k","g","s","z","n","h","b","p","m","r"].forEach(function(c){ var b=RK[c+"i"]; RK[c+"ya"]=b+"ゃ"; RK[c+"yu"]=b+"ゅ"; RK[c+"yo"]=b+"ょ"; });
+  function romaKana(str,fin){
+    var out="", i=0, s=str;
+    while(i<s.length){
+      var ch=s.charAt(i).toLowerCase();
+      if(!/[a-z'\-]/.test(ch)){ out+=s.charAt(i); i++; continue; }
+      var done=false;
+      for(var L=3;L>=1;L--){
+        var seg=s.substr(i,L).toLowerCase();
+        if(seg.length===L&&RK[seg]){ out+=RK[seg]; i+=L; done=true; break; }
+      }
+      if(done) continue;
+      var nx=(s.charAt(i+1)||"").toLowerCase();
+      if(ch==="n"&&nx==="n"){
+        var n3=(s.charAt(i+2)||"").toLowerCase();
+        if(/[aiueoy]/.test(n3)){ out+="ん"; i+=1; continue; }
+        if(n3||fin){ out+="ん"; i+=2; continue; }
+        out+=s.substr(i); break;
+      }
+      if(ch==="n"&&nx&&/[^aiueoy'n]/.test(nx)&&/[a-z\-]/.test(nx)){ out+="ん"; i++; continue; }
+      if(nx===ch&&/[bcdfghjklmpqrstvwxyz]/.test(ch)){ out+="っ"; i++; continue; }
+      if(fin&&ch==="n"&&!nx){ out+="ん"; i++; continue; }
+      if(!nx||/[a-z]/.test(nx)&&i+3>=s.length){ out+=s.substr(i); break; } // 入力途中
+      out+=s.charAt(i); i++;
+    }
+    return out;
+  }
+
+  // 入力中の注文内容（餅欄の下に表示）
+  // 数量欄の色分け（落ち着いた色）
+  function toneOf(cat,s){
+    if(/個取/.test(s.l)) return "c";
+    if(cat==="namako") return "n"+s.l.charAt(0);
+    if(cat==="anmochi") return s.l==="白"?"w":"y";
+    if(cat==="komochiKo") return "k";
+    return /升/.test(s.l)?"a":"b";
+  }
+  function formSumHtml(){
+    var rows=[], g=0;
+    Object.keys(P).forEach(function(cat){
+      var parts=[];
+      P[cat].sizes.slice().sort(function(a,b){return b.g-a.g;}).forEach(function(s){ // 大きい順（左が大）
+        var v=(form.items[cat]||{})[s.l]||0;
+        if(v>0){ parts.push(s.l+'×'+v); g+=v*s.g; }
+      });
+      if(parts.length) rows.push('<div class="fs-row"><span class="fs-cat">'+P[cat].label+'</span>'+parts.join('、')+'</div>');
+    });
+    var cp=form.custom.filter(function(c){return c.n&&c.q>0;}).map(function(c){return esc(normName(c.n))+'×'+c.q;});
+    if(cp.length) rows.push('<div class="fs-row"><span class="fs-cat">特注</span>'+cp.join('、')+'</div>');
+    var t='<div class="fs-head">📋 入力中の注文内容</div>';
+    if(!rows.length) return t+'<div class="fs-empty">まだ入力されていません</div>';
+    return t+rows.join('')+'<div class="fs-total">合計 '+(g/10).toFixed(1)+'升（'+g+'合）</div>';
+  }
+  // 12/31は午前のみ営業：自動で午前受取扱い
+  function normAm(list){ list.forEach(function(o){ if(o.date==="12/31") o.am=true; }); return list; }
+  // 年度保存：保存した注文には fy（年度）が付く。fyが無いものが今年度の受付分
+  function runSeq(tasks){ // 3件ずつ並行で実行
+    var res=new Array(tasks.length), i=0;
+    function worker(){ if(i>=tasks.length) return Promise.resolve(); var k=i++; return tasks[k]().then(function(r){res[k]=r;},function(){res[k]=null;}).then(worker); }
+    return Promise.all([worker(),worker(),worker()]).then(function(){return res;});
+  }
+  function setOrders(list){ allOrders=normAm(list); orders=allOrders.filter(function(o){return !o.fy;}); }
+  function archivedYears(){ var m={}; allOrders.forEach(function(o){ if(o.fy) m[o.fy]=1; }); return Object.keys(m).map(Number).sort(function(a,b){return b-a;}); }
+  function viewOrders(){ return viewYear==="now"?orders:allOrders.filter(function(o){return String(o.fy)===String(viewYear);}); }
+  function readOnly(){ return viewYear!=="now"; }
+  function seasonYear(){ var d=new Date(); return d.getMonth()>=5?d.getFullYear():d.getFullYear()-1; }
+  function yearBar(withArchive){
+    var ys=archivedYears();
+    var h='<div class="year-bar"><span class="year-lbl">年度</span>';
+    h+='<button class="year-btn'+(viewYear==="now"?" active":"")+'" onclick="APP.setYear(\'now\')">今年度（受付中）</button>';
+    ys.forEach(function(y){ h+='<button class="year-btn'+(String(viewYear)===String(y)?" active":"")+'" onclick="APP.setYear('+y+')">'+y+'年度</button>'; });
+    h+='<span style="flex:1"></span>';
+    h+='<button class="year-tool" onclick="APP.exportCsv()">📥 Excelで保存</button>';
+    if(withArchive&&viewYear==="now"&&orders.length>0) h+='<button class="year-tool year-arc" onclick="APP.archiveYear()">📦 年度保存して空にする</button>';
+    h+='</div>';
+    if(readOnly()) h+='<div class="ro-note">📚 '+viewYear+'年度の保存データを表示中です（見るだけ・編集はできません）</div>';
+    return h;
+  }
+  // ===== 納品書印字（EPSON VP-1800・アスクル納品書 182×128mm）=====
+  // 位置は用紙左上からのmm。実機でずれる場合は「位置調整」で全体を動かす
+  var SLIP={date:{y:[63.5,10.6],m:[80.5,9.6],d:[94,9.6]},name:[21,24.3],no:[63,3.4],am:[104,10.3],tel:[63,17.2],rows:{y0:48.7,h:6.9,name:22,qty:85,note:158},memo:[19.5,104.5]};
+  function slipAdj(){ try{ var a=JSON.parse(localStorage.getItem("slipAdj")||"{}"); return {x:+a.x||0,y:+a.y||0}; }catch(e){ return {x:0,y:0}; } }
+  function slipLines(o){
+    var L=[];
+    Object.keys(P).forEach(function(cat){
+      var nm=P[cat].label.replace(/（.+）/,"");
+      P[cat].sizes.slice().sort(function(a,b){return b.g-a.g;}).forEach(function(s){
+        var v=((o.items||{})[cat]||{})[s.l]||0;
+        if(v>0) L.push({n:nm+" "+s.l,q:v});
+      });
+    });
+    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q}); });
+    return L;
+  }
+  function slipHtml(o,withGuide){
+    var a=slipAdj(), L=slipLines(o), pages=[];
+    for(var i=0;i<Math.max(L.length,1);i+=8) pages.push(L.slice(i,i+8));
+    var f=function(x,y,txt,pt,extra){ return '<div class="f" style="left:'+(x+a.x).toFixed(1)+'mm;top:'+(y+a.y).toFixed(1)+'mm;font-size:'+(pt||11)+'pt;'+(extra||'')+'">'+txt+'</div>'; };
+    var dm=String(o.date||"").split("/"), yr=o.fy||seasonYear();
+    return pages.map(function(rows,pi){
+      var h='<div class="slip-sheet">';
+      if(withGuide) h+=slipGuide();
+      // 日付欄＝受渡日（大きく）
+      h+=f(SLIP.date.y[0],SLIP.date.y[1],String(yr),13,'font-weight:bold;');
+      if(dm.length===2){ h+=f(SLIP.date.m[0],SLIP.date.m[1],String(+dm[0]),16,'font-weight:bold;'); h+=f(SLIP.date.d[0],SLIP.date.d[1],String(+dm[1]),16,'font-weight:bold;'); }
+      if(o.am) h+=f(SLIP.am[0],SLIP.am[1],'午前',14,'font-weight:bold;');            // 日付の右に「午前」
+      h+=f(SLIP.no[0],SLIP.no[1],'伝票No. '+(o.no||""),16,'font-weight:bold;');        // 日付の上に伝票No.（大きく）
+      if(o.phone) h+=f(SLIP.tel[0],SLIP.tel[1],'TEL '+esc(o.phone),10);               // 日付の下に電話番号
+      h+=f(SLIP.name[0],SLIP.name[1],esc(o.customer||""),16,'font-weight:bold;');
+      rows.forEach(function(r,k){
+        var y=SLIP.rows.y0+k*SLIP.rows.h;
+        h+=f(SLIP.rows.name,y,esc(r.n),11);
+        h+=f(SLIP.rows.qty,y,String(r.q),12,'width:15mm;text-align:right;');
+      });
+      if(pages.length>1) h+=f(SLIP.memo[0],SLIP.memo[1],'（'+(pi+1)+'/'+pages.length+'枚目）',9);
+      h+='</div>';
+      return h;
+    }).join("");
+  }
+  function slipGuide(){ // 白紙での位置確認用の枠線（実際の用紙に近い位置）
+    var a=slipAdj(), s='<svg class="bg" viewBox="0 0 182 128" style="left:'+a.x+'mm;top:'+a.y+'mm" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#999" stroke-width="0.25">';
+    s+='<line x1="61" y1="15.5" x2="106" y2="15.5"/><line x1="18" y1="31.5" x2="100" y2="31.5"/>';
+    s+='<rect x="17.5" y="42.5" width="162" height="62"/>';
+    for(var i=0;i<=8;i++){ var y=47.2+i*6.9; s+='<line x1="17.5" y1="'+y+'" x2="179.5" y2="'+y+'"/>'; }
+    [84.7,103,121,157].forEach(function(x){ s+='<line x1="'+x+'" y1="42.5" x2="'+x+'" y2="104.5"/>'; });
+    s+='<text x="20" y="46" font-size="3" fill="#999" stroke="none">品名</text><text x="88" y="46" font-size="3" fill="#999" stroke="none">数量</text>';
+    s+='</svg>';
+    return s;
+  }
+  function printSlips(list,guide){
+    var el=document.getElementById("slipPrint");
+    el.innerHTML=list.map(function(o){return slipHtml(o,guide);}).join("");
+    document.body.classList.add("slip-mode");
+    setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove("slip-mode"); el.innerHTML=""; },500); },200);
+  }
+  function noWarnText(){
+    if(!(form.no>0)) return "";
+    var d=orders.filter(function(o){return o.no===form.no&&o.id!==editingId;})[0];
+    return d?"⚠ 伝票No."+noFmt(form.no)+" は登録済みです"+(d.customer?"（"+d.customer+"様）":""):"";
+  }
+  function updFormSum(){ var e=document.getElementById("form-sum"); if(e) e.innerHTML=formSumHtml(); }
+
+  // 50音行判定（ひらがな・カタカナ両対応）
+  function gyou(furi){
+    if(!furi)return "他";
+    var c=furi.charAt(0);
+    // カタカナをひらがなに正規化
+    var code=c.charCodeAt(0);
+    if(code>=0x30A1&&code<=0x30F6) c=String.fromCharCode(code-0x60);
+    if(/[あ-おぁ-ぉ]/.test(c))return "あ行";
+    if(/[か-ごゕゖ]/.test(c))return "か行";
+    if(/[さ-ぞ]/.test(c))return "さ行";
+    if(/[た-どっ]/.test(c))return "た行";
+    if(/[な-の]/.test(c))return "な行";
+    if(/[は-ぽ]/.test(c))return "は行";
+    if(/[ま-も]/.test(c))return "ま行";
+    if(/[や-よゃ-ょ]/.test(c))return "や行";
+    if(/[ら-ろ]/.test(c))return "ら行";
+    if(/[わ-んゎ]/.test(c))return "わ行";
+    return "他";
+  }
+
+  // 注文の合計合数を算出（個数物も0.25合/個で換算済み）
+  function orderGou(o){
+    var g=0;
+    Object.keys(P).forEach(function(cat){
+      var sizes=P[cat].sizes;
+      sizes.forEach(function(s){
+        var v=(o.items&&o.items[cat]&&o.items[cat][s.l])||0;
+        g+=v*s.g;
+      });
+    });
+    return g;
+  }
+  function orderKo(o){
+    var k=0;
+    P.komochiKo.sizes.forEach(function(s){
+      var v=(o.items&&o.items.komochiKo&&o.items.komochiKo[s.l])||0;
+      k+=v*parseInt(s.l);
+    });
+    return k;
+  }
+
+  function renderList(el){
+    var fil=viewOrders().filter(function(o){
+      return search?true:matchFilter(o); // 検索中は全日・全部から探す
+    }).filter(function(o){
+      if(!search)return true;
+      var q=normName(search).toLowerCase(); // 全角数字・全角英字も半角にそろえる
+      if(!q) return true;
+      if(/^\d+$/.test(q)){ // 数字だけ：伝票No.が一致する注文（電話番号は4桁以上で一部一致）
+        var pd=String(o.phone||"").replace(/[^0-9]/g,"");
+        return (o.no||0)===parseInt(q,10)||(q.length>=4&&pd.indexOf(q)>=0);
+      }
+      // 空白（全角・半角）を無視し、カタカナはひらがなにそろえて比べる
+      var sk=function(s){ return normName(s).replace(/\s+/g,"").toLowerCase().replace(/[\u30a1-\u30f6]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0x60);}); };
+      var qk=sk(q);
+      return sk(o.customer).indexOf(qk)>=0
+        ||sk(o.furigana).indexOf(qk)>=0
+        ||String(o.phone||"").indexOf(q)>=0;
+    }).sort(function(a,b){
+      if(sortBy==="furigana")return kanaKey(a).localeCompare(kanaKey(b),"ja")||((a.no||0)-(b.no||0));
+      if(sortBy==="no")return(a.no||0)-(b.no||0);
+      if(sortBy==="slip")return String(a.slip||"~").localeCompare(String(b.slip||"~"),"ja",{numeric:true});
+      if(sortBy==="date")return(a.date||"").localeCompare(b.date||"");
+      return 0;
+    });
+    if(sortDir<0) fil.reverse();
+    var baseFil=fil;
+    var gCount={}; GYOU.forEach(function(g){gCount[g]=0;});
+    baseFil.forEach(function(o){gCount[gyouOf(o)]++;});
+    if(gyouFilter!=="全部"&&!search) fil=baseFil.filter(function(o){return gyouOf(o)===gyouFilter;});
+
+    var h='<div class="screen-only">'+yearBar(true)+'<div class="row" style="align-items:center">';
+    h+='<div class="search-wrap"><span class="search-icon">🔍</span>';
+    h+='<input type="text" id="search-in" value="'+esc(search)+'" placeholder="伝票No.・名前・ふりがな・電話（Enterで検索）" onkeydown="APP.searchKey(event,this)"></div>';
+    h+='<button class="search-go" onclick="APP.doSearch(document.getElementById(\'search-in\').value)">🔍 検索</button>';
+    if(search) h+='<button class="search-clr" onclick="APP.doSearch(\'\')">✕ 解除</button>';
+    h+='<button class="reload-btn" onclick="APP.reload()" title="クラウドから再取得">🔄 更新</button>';
+    h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取'+(dateFilter==="12/30"?'＋12/31分':'のみ')+'</button></div>';
+    h+='<div class="date-btns">';
+    ["全日"].concat(DATES).forEach(function(d){
+      h+='<button class="date-btn'+(dateFilter===d?" active":"")+'" style="padding:8px 12px;font-size:12px" onclick="APP.setDateFilter(\''+d+'\')">'+d+'</button>';
+    });
+    h+='</div></div>';
+
+    // 日別サマリー（全日選択時のみ表示）
+    if(dateFilter==="全日" && orders.length>0){
+      h+='<div style="display:grid;grid-template-columns:repeat('+DATES.length+',1fr);gap:6px;margin-bottom:10px">';
+      DATES.forEach(function(d){
+        var os=orders.filter(function(o){return o.date===d&&amOk(o);});
+        var g=os.reduce(function(a,o){return a+orderGou(o);},0);
+        var k=os.reduce(function(a,o){return a+orderKo(o);},0);
+        var shou=(g/10).toFixed(1);
+        h+='<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px;text-align:center">';
+        h+='<div style="font-size:11px;color:#991b1b;font-weight:600">'+d+'</div>';
+        h+='<div style="font-size:14px;font-weight:700;color:#7f1d1d;margin-top:2px">'+os.length+'件 / '+shou+'升</div>';
+        var un=os.filter(function(o){return !o.paid;}).length;
+        if(os.length) h+='<div style="font-size:11px;font-weight:700;color:'+(un?'#b91c1c':'#166534')+'">'+(un?'未入金 '+un+'件':'全件入金済')+'</div>';
+        if(k>0) h+='<div style="font-size:10px;color:#a8a29e">うち小餅'+k+'個</div>';
+        if(amFilter==="all"){ var am=os.filter(function(o){return o.am;}); if(am.length) h+='<div style="font-size:11px;font-weight:700;color:#b45309">☀ 午前 '+am.length+'件 / '+(am.reduce(function(a,o){return a+orderGou(o);},0)/10).toFixed(1)+'升</div>'; }
+        h+='</div>';
+      });
+      h+='</div>';
+    } else if(dateFilter!=="全日"){
+      // 個別日付選択時：その日のサマリー
+      var g=fil.reduce(function(a,o){return a+orderGou(o);},0);
+      var k=fil.reduce(function(a,o){return a+orderKo(o);},0);
+      var shou=(g/10).toFixed(1);
+      var riceKg=(g*R).toFixed(1);
+      h+='<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#7f1d1d">';
+      h+='<b>'+dateFilter+(amLabel()?' '+amLabel():'')+'</b>　'+fil.length+'件　合計 '+shou+'升('+g+'合)　餅米'+riceKg+'kg';
+      if(amFilter==="all"){ var amL=fil.filter(function(o){return o.am;}); if(amL.length) h+='　<span style="color:#b45309;font-weight:800">☀午前 '+amL.length+'件 / '+(amL.reduce(function(a,o){return a+orderGou(o);},0)/10).toFixed(1)+'升</span>'; }
+      if(k>0) h+='　うち小餅'+k+'個';
+      var un2=fil.filter(function(o){return !o.paid;}).length;
+      h+='　<span style="color:'+(un2?'#b91c1c':'#166534')+';font-weight:800">'+(un2?'未入金 '+un2+'件':'全件入金済')+'</span>';
+      h+='</div>';
+    }
+
+    h+='<div class="gyou-tabs">';
+    ["全部"].concat(GYOU).forEach(function(g){
+      var n=g==="全部"?baseFil.length:gCount[g];
+      h+='<button class="gyou-tab'+(gyouFilter===g?" active":"")+(n===0?" empty":"")+'" onclick="APP.setGyou(\''+g+'\')">'+g+'<small>'+n+'件</small></button>';
+    });
+    h+='</div>';
+    h+='<div class="list-print-bar"><button class="print-btn" style="background:#57534e" onclick="APP.slipAdjust()">⚙ 納品書の位置調整</button><button class="print-btn" style="background:#57534e" onclick="APP.slipTest()">🧾 納品書テスト（白紙に枠つき）</button><button class="print-btn" onclick="APP.printList(false)">🖨 '+(gyouFilter==="全部"?"全件":gyouFilter)+'を印刷</button><button class="print-btn" onclick="APP.printList(true)">🖨 全行を行ごとに印刷（行ごとに改ページ）</button></div>';
+    h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
+    h+='<div class="sort-btns">';
+    [{k:"furigana",l:"50音順"},{k:"no",l:"伝票No.順"},{k:"date",l:"日付順"}].forEach(function(s){
+      h+='<button class="sort-btn'+(sortBy===s.k?" active":"")+'" onclick="APP.setSort(\''+s.k+'\')">'+s.l+(sortBy===s.k?(sortDir<0?' ▼降順':' ▲昇順'):'')+'</button>';
+    });
+    h+='</div>';
+    h+='<div><span style="font-size:11px;color:#a8a29e">'+fil.length+'件</span>';
+    if(!readOnly()&&orders.length>0) h+='<button class="clear-all" onclick="APP.clearAll()" style="margin-left:12px">全削除</button>';
+    h+='</div></div>';
+
+    if(fil.length===0){
+      h+='<div class="empty">'+(search?"検索結果がありません":"注文がありません")+'</div>';
+    } else {
+      var lastGyou=null;
+      fil.forEach(function(o){
+        // 50音順ソート時は行見出しを挿入
+        if(sortBy==="furigana"&&gyouFilter==="全部"){
+          var g=gyouOf(o);
+          if(g!==lastGyou){
+            h+='<div style="margin:10px 0 6px;padding:4px 10px;background:linear-gradient(90deg,#991b1b,#7f1d1d);color:#fff;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:1px">'+g+'</div>';
+            lastGyou=g;
+          }
+        }
+        var items=[];
+        Object.keys(P).forEach(function(cat){
+          Object.keys(o.items&&o.items[cat]||{}).forEach(function(k){
+            var v=(o.items[cat]||{})[k];
+            if(v>0)items.push(P[cat].label.replace(/（.+）/,"")+' '+k+'×'+v);
+          });
+        });
+        (o.custom||[]).forEach(function(c){if(c.n&&c.q>0)items.push(normName(c.n)+'×'+c.q);});
+        h+='<div class="order-card">';
+        h+='<div class="order-top"><div class="order-tags">';
+        h+='<span class="tag-no">伝票No.'+noFmt(o.no)+'</span>';
+        h+='<span class="tag-date">'+o.date+'</span>';
+        if(o.am) h+='<span class="tag-am">☀午前</span>';
+        if(readOnly()) h+='<span class="tag-paid '+(o.paid?"yes":"no")+'">'+(o.paid?"入金済":"未入金")+'</span>';
+        else h+='<button class="tag-paid '+(o.paid?"yes":"no")+'" onclick="APP.togglePaid('+o.id+')" title="タップで切替">'+(o.paid?"入金済":"未入金")+'</button>';
+        h+='<span class="order-name">'+(o.customer?esc(o.customer):'<span style="color:#a8a29e;font-weight:400">（名前なし）</span>')+'</span>';
+        if(o.furigana) h+='<span class="order-furi">（'+esc(o.furigana)+'）</span>';
+        h+='</div>';
+        if(!readOnly()){
+          h+='<div class="card-actions">';
+          h+='<button class="edit-btn" onclick="APP.slipOne('+o.id+')" title="納品書を印字">🧾 納品書</button>';
+          h+='<button class="edit-btn" onclick="APP.editOrder('+o.id+')" title="編集">✏️ 編集</button>';
+          h+='<button class="del-btn" onclick="APP.delOrder('+o.id+')" title="削除">×</button>';
+          h+='</div>';
+        }
+        h+='</div>';
+        h+='<div class="order-meta">';
+        if(o.phone) h+='📞 '+esc(o.phone);
+        if(o.staff) h+='&nbsp;&nbsp;👤 '+esc(o.staff);
+        if(o.address) h+='&nbsp;&nbsp;🏠 '+esc(o.address);
+        h+='</div>';
+        h+='<div class="order-items">'+esc(items.join("、"))+'</div>';
+        if(o.note) h+='<div class="order-note">📝 '+esc(o.note)+'</div>';
+        h+='</div>';
+      });
+    }
+    h+='</div>';
+    // 印刷用（A4タテ・表形式）
+    h+='<div class="print-only">';
+    if(printAllGyou){
+      GYOU.forEach(function(g){
+        var arr=baseFil.filter(function(o){return gyouOf(o)===g;});
+        if(arr.length) h+=printTable(kanaSort(arr),g==="他"?"他・名前なし":g);
+      });
+    } else {
+      h+=printTable(gyouFilter==="全部"?fil:kanaSort(fil),gyouFilter==="全部"?"全件":(gyouFilter==="他"?"他・名前なし":gyouFilter));
+    }
+    h+='</div>';
+    el.innerHTML=h;
+  }
+
+  function renderSummary(el){
+    var fil=viewOrders().filter(function(o){return matchFilter(o);});
+    var det={};
+    var totalGou=0, totalKo=0;
+    Object.keys(P).forEach(function(cat){
+      det[cat]=[];
+      P[cat].sizes.forEach(function(s){
+        var cnt=fil.reduce(function(a,o){return a+((o.items&&o.items[cat]&&o.items[cat][s.l])||0);},0);
+        if(cnt>0){
+          det[cat].push({label:s.l,count:cnt,gou:s.g,gouTotal:cnt*s.g});
+          totalGou+=cnt*s.g;
+          if(cat==="komochiKo") totalKo+=cnt*parseInt(s.l);
+        }
+      });
+    });
+    var customItems={};
+    fil.forEach(function(o){
+      (o.custom||[]).forEach(function(c){if(c.n&&c.q>0){var k=normName(c.n); customItems[k]=(customItems[k]||0)+c.q;}});
+    });
+    // カテゴリ別の升合計
+    var kagamiShou=det.kagami.reduce(function(a,d){return a+d.gouTotal;},0)/10;
+    var komochiAllGou=det.komochi.reduce(function(a,d){return a+d.gouTotal;},0)
+                    +det.komochiKo.reduce(function(a,d){return a+d.gouTotal;},0);
+    var komochiAllShou=komochiAllGou/10;
+    var sanpouShou=det.sanpou.reduce(function(a,d){return a+d.gouTotal;},0)/10;
+    var namakoShou=(det.namako||[]).reduce(function(a,d){return a+d.gouTotal;},0)/10;
+    var anmochiCnt=fil.reduce(function(a,o){var it=(o.items&&o.items.anmochi)||{}; return a+(it["白"]||0)+(it["よもぎ"]||0);},0);
+    var totalShou=totalGou/10, riceKg=+(totalGou*R).toFixed(1);
+
+    var h=yearBar(false)+'<div class="row" style="align-items:center;margin-bottom:10px">';
+    h+='<div class="date-btns" style="flex:1">';
+    ["全日"].concat(DATES).forEach(function(d){
+      h+='<button class="date-btn'+(dateFilter===d?" active":"")+'" style="padding:6px 14px;font-size:12px" onclick="APP.setDateFilter(\''+d+'\')">'+d+'</button>';
+    });
+    h+='</div>';
+    h+='<button class="reload-btn" onclick="APP.reload()">🔄 更新</button>';
+    h+='<div class="am-filter"><button class="am-f'+(amFilter==="all"?" active":"")+'" onclick="APP.setAmFilter(\'all\')">全部</button><button class="am-f'+(amFilter==="am"?" active":"")+'" onclick="APP.setAmFilter(\'am\')">☀ 午前受取のみ</button><button class="am-f am-f-pm'+(amFilter==="pm"?" active":"")+'" onclick="APP.setAmFilter(\'pm\')">🌙 午後受取'+(dateFilter==="12/30"?'＋12/31分':'のみ')+'</button></div>';
+    h+='<button class="print-btn" onclick="APP.print()">🖨 印刷</button>';
+    h+='</div>';
+    h+='<div class="print-title">福壽堂本店 正月餅 製造指示書　'+(readOnly()?viewYear+'年度　':'')+(dateFilter==="全日"?"全日分":dateFilter+"受渡分")+(amLabel()?"（"+amLabel()+"）":"")+'　（'+new Date().toLocaleString("ja-JP")+' 時点）</div>';
+
+    // 上部サマリーカード
+    h+='<div class="sum-stats">';
+    h+='<div class="sum-stat"><div class="sum-stat-label">注文件数</div><div class="sum-stat-val">'+fil.length+'<small>件</small></div></div>';
+    h+='<div class="sum-stat sum-stat-main"><div class="sum-stat-label">必要総量</div><div class="sum-stat-val">'+totalShou.toFixed(1)+'<small>升</small></div></div>';
+    h+='<div class="sum-stat"><div class="sum-stat-label">餅米</div><div class="sum-stat-val">'+riceKg+'<small>kg</small></div></div>';
+    h+='</div>';
+
+    // カテゴリ別 升合計（強調表示）
+    h+='<div class="cat-shou-grid">';
+    if(kagamiShou>0){
+      h+='<div class="cat-shou cat-shou-kagami"><div class="cat-shou-label">お鏡餅</div><div class="cat-shou-val">'+kagamiShou.toFixed(1)+'<small>升</small></div></div>';
+    }
+    if(komochiAllShou>0){
+      h+='<div class="cat-shou cat-shou-komochi"><div class="cat-shou-label">小餅（合計）</div><div class="cat-shou-val">'+komochiAllShou.toFixed(1)+'<small>升</small></div></div>';
+    }
+    if(namakoShou>0){
+      h+='<div class="cat-shou cat-shou-namako"><div class="cat-shou-label">なまこ餅</div><div class="cat-shou-val">'+namakoShou.toFixed(1)+'<small>升</small></div></div>';
+    }
+    if(anmochiCnt>0){
+      h+='<div class="cat-shou cat-shou-anmochi"><div class="cat-shou-label">あんもち</div><div class="cat-shou-val">'+anmochiCnt+'<small>個</small></div></div>';
+    }
+    if(sanpouShou>0){
+      h+='<div class="cat-shou cat-shou-sanpou"><div class="cat-shou-label">三宝鏡</div><div class="cat-shou-val">'+sanpouShou.toFixed(1)+'<small>升</small></div></div>';
+    }
+    h+='</div>';
+
+    // 各カテゴリの詳細テーブル
+    h+='<div class="sum-grid">';
+    Object.keys(P).forEach(function(cat){
+      if(det[cat].length===0)return;
+      var catGou=det[cat].reduce(function(a,d){return a+d.gouTotal;},0);
+      var catShou=catGou/10;
+      h+='<div class="sum-section sum-section-'+cat+'">';
+      h+='<div class="sum-section-head">';
+      h+='<span class="sum-section-name">'+P[cat].label+'</span>';
+      var cnoG=P[cat].sizes.every(function(s){return !s.g;}); // あんもち等：個数のみ
+      var cntAll=det[cat].reduce(function(a,d){return a+d.count;},0);
+      h+='<span class="sum-section-total">'+(cnoG?cntAll+' 個':catShou.toFixed(1)+' 升')+'</span>';
+      h+='</div>';
+      h+='<table class="sum-table"><thead><tr><th>サイズ</th><th>数量</th><th>升換算</th><th>餅米(kg)</th></tr></thead><tbody>';
+      det[cat].slice().sort(function(a,b){return b.gou-a.gou;}).forEach(function(d){ // 大きいサイズが上
+        h+='<tr><td>'+d.label+'</td><td>'+d.count+'</td><td>'+(cnoG?'－':(d.gouTotal/10).toFixed(1)+'升')+'</td><td>'+(cnoG?'－':(d.gouTotal*R).toFixed(2))+'</td></tr>';
+      });
+      var total=det[cat].reduce(function(a,d){return a+d.count;},0);
+      h+='<tr class="subtotal"><td>小計</td><td>'+total+'</td><td>'+(cnoG?'－':catShou.toFixed(1)+'升')+'</td><td>'+(cnoG?'－':(catGou*R).toFixed(2))+'</td></tr>';
+      h+='</tbody></table>';
+      h+='</div>';
+    });
+
+    var ck=Object.keys(customItems).sort(function(a,b){return a.localeCompare(b,"ja");});
+    if(ck.length>0){
+      h+='<div class="sum-section sum-section-custom">';
+      h+='<div class="sum-section-head"><span class="sum-section-name">特注・別注品</span></div>';
+      h+='<table class="sum-table"><tbody>';
+      ck.forEach(function(n){ h+='<tr><td>'+esc(n)+'</td><td>'+customItems[n]+'</td></tr>'; });
+      h+='</tbody></table>';
+      h+='</div>';
+    }
+    h+='</div>';
+    if(totalKo>0){
+      h+='<div class="ko-box">小餅（個数注文）合計: <b>'+totalKo+'個</b> <span style="font-size:11px;margin-left:6px">※20個=5合、40個=1升で換算済み</span></div>';
+    }
+    el.innerHTML=h;
+  }
+
+  return {
+    switchTab: function(t){
+      soundClick();
+      tab=t; window.__tab=t;
+      document.querySelectorAll(".tabs button").forEach(function(b,i){
+        b.className=(["input","list","summary"][i]===t)?"active":"";
+      });
+      render();
+      // 一覧・製造指示書は他端末の登録を反映するため裏で再取得
+      if(t==="list"||t==="summary") loadAll(true);
+    },
+    setNum: function(cat,label,val){
+      var prev=form.items[cat][label]||0;
+      var newVal=Math.max(0,val);
+      if(tab==="input"){
+        if(newVal>prev) soundPlus();
+        else if(newVal<prev) soundMinus();
+      }
+      form.items[cat][label]=newVal;
+      render();
+    },
+    setField: function(key,val){ form[key]=val; },
+    setNo: function(v){
+      var d=String(v).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
+      form.no=d?parseInt(d,10):0;
+      var w=document.getElementById("no-warn"); if(w) w.textContent=noWarnText();
+      var b=document.getElementById("btn-reg"); if(b&&editingId!==null) b.textContent="💾 変更を保存（伝票No."+noFmt(form.no)+"）";
+    },
+    noFromSlip: function(){
+      var d=String(form.slip||"").replace(/[^0-9]/g,"");
+      if(!d){ soundWarn(); showToast("⚠ 伝票No.が数字で入っていません","warn"); return; }
+      soundClick(); form.no=parseInt(d,10); focusNext="e-no"; render();
+    },
+    kanaInput: function(el,key,ev,fin){
+      if(rendering||!el.isConnected||document.getElementById(el.id)!==el) return; // 画面の書き換え中に消える欄は無視
+      if(ev&&ev.isComposing){ form[key]=el.value; return; }
+      var v=el.value, nv=romaKana(v,!!fin);
+      if(nv!==v){ el.value=nv; try{el.setSelectionRange(nv.length,nv.length);}catch(e){} }
+      var prev=form[key]; form[key]=nv;
+      // お客様名がひらがなだけなら、ふりがなにも同じ内容を入れる
+      if(key==="customer"&&/^[ぁ-んー\s　]*$/.test(nv)&&(!form.furigana||form.furigana===prev||nv.indexOf(form.furigana)===0)){
+        form.furigana=nv; var fi=document.getElementById("f-furigana"); if(fi) fi.value=nv;
+      }
+    },
+    setPaid: function(v){ soundClick(); form.paid=!!v; focusNext=v?"p-yes":"p-no"; render(); },
+    setCatTab: function(c,fromUser){ soundClick(); catTab=c; if(fromUser) focusNext="q-0"; render(); },
+    // 数量を直接入力（再描画せず、種類タブの件数だけ更新）
+    typeNum: function(cat,label,v){
+      form.items[cat][label]=Math.max(0,parseInt(v)||0);
+      var cnt=0; Object.keys(form.items[cat]).forEach(function(k){cnt+=form.items[cat][k]||0;});
+      var b=document.getElementById("cb-"+cat); if(b){ b.textContent=cnt; b.style.display=cnt>0?"":"none"; }
+      updFormSum();
+    },
+    // 数量欄でEnter → 次の種類のタブへ（最後なら住所へ）
+    qtyKey: function(e,nextCat){
+      if(e.key!=="Enter"||e.isComposing||e.keyCode===229) return;
+      e.preventDefault();
+      var el=document.getElementById(nextCat?"ct-"+nextCat:"btn-reg"); if(el) el.focus();
+    },
+    staffKey: function(e){
+      if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); APP.openStaff(); }
+      else if(e.key==="Escape"){ APP.closeStaff(); }
+    },
+    nextOnEnter: function(e,nextId){
+      if(e.key!=="Enter")return;
+      // IME変換中のEnterは無視
+      if(e.isComposing||e.keyCode===229)return;
+      e.preventDefault();
+      var el=document.getElementById(nextId);
+      if(el){
+        if(el.tagName==="BUTTON"){ el.focus(); }
+        else if(el.readOnly){ el.focus(); }
+        else { el.focus(); el.select&&el.select(); }
+      }
+    },
+    setDate: function(d){ soundClick(); var pv=form.date; form.date=d; if(d==="12/31") form.am=true; else if(pv==="12/31") form.am=false; focusNext="am-btn"; render(); },
+    toggleAm: function(){ soundClick(); if(form.date==="12/31"){ form.am=true; showToast("12/31は午前のみの受け渡しです","ok"); focusNext="am-btn"; render(); return; } form.am=!form.am; focusNext="am-btn"; render(); },
+    setAmFilter: function(v){ soundClick(); amFilter=v; render(); },
+    openStaff: function(){ if(staffPopup) return; soundClick(); staffPopup=true; focusNext=staffList.length?"sp-0":"newStaffInput"; render(); },
+    closeStaff: function(){ if(!staffPopup) return; soundClick(); staffPopup=false; focusNext="btn-reg"; render(); },
+    pickStaff: function(name){ soundClick(); form.staff=name; staffPopup=false; focusNext="btn-reg"; render(); },
+    addStaff: function(name){
+      name=(name||"").trim();
+      if(!name){soundWarn();return;}
+      if(staffList.indexOf(name)>=0){soundWarn();showToast("⚠ 既に登録されています","warn");return;}
+      isSyncing=true; render();
+      api("addStaff",{name:name}).then(function(r){
+        isSyncing=false;
+        if(r.ok){ staffList.push(name); soundPlus(); render(); }
+        else { showToast("⚠ "+(r.error||"追加失敗"),"warn"); render(); }
+      }).catch(function(e){
+        isSyncing=false;
+        showToast("⚠ 通信エラー","warn"); render();
+      });
+    },
+    delStaff: function(i){
+      if(!confirm("「"+staffList[i]+"」を削除しますか？"))return;
+      var removed=staffList[i];
+      isSyncing=true; render();
+      api("delStaff",{name:removed}).then(function(r){
+        isSyncing=false;
+        if(r.ok){
+          staffList.splice(i,1);
+          if(form.staff===removed) form.staff="";
+          soundMinus(); render();
+        } else { showToast("⚠ 削除失敗","warn"); render(); }
+      }).catch(function(e){
+        isSyncing=false;
+        showToast("⚠ 通信エラー","warn"); render();
+      });
+    },
+    setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
+    setGyou: function(g){ soundClick(); gyouFilter=g; if(g==="全部"){ sortBy="no"; sortDir=-1; } else { sortBy="furigana"; sortDir=1; } render(); window.scrollTo(0,0); },
+    printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
+    slipOne: function(id){
+      soundClick();
+      var o=viewOrders().filter(function(x){return x.id===id;})[0]; if(!o) return;
+      var n=slipLines(o).length;
+      if(n>8) showToast("品目が"+n+"行あるため、納品書は"+Math.ceil(n/8)+"枚になります","warn");
+      printSlips([o],false);
+    },
+    slipTest: function(){
+      soundClick();
+      var o=viewOrders()[0]||{customer:"福壽堂 太郎",date:"12/30",am:true,no:123,phone:"079-236-0302",items:{kagami:{"1升":1,"5合":2},komochi:{"1升":3}},custom:[]};
+      printSlips([o],true);
+    },
+    slipAdjust: function(){
+      var a=slipAdj();
+      var v=prompt("納品書の印字位置をずらします（mm）。\n「右に何mm,下に何mm」をカンマ区切りで入力（左・上はマイナス）\n例：2,-1.5\n今の設定："+a.x+","+a.y, a.x+","+a.y);
+      if(v===null) return;
+      var p=String(v).replace(/[０-９．－，]/g,function(ch){return {"．":".","－":"-","，":","}[ch]||String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).split(",");
+      var x=parseFloat(p[0])||0, y=parseFloat(p[1])||0;
+      try{ localStorage.setItem("slipAdj",JSON.stringify({x:x,y:y})); }catch(e){}
+      showToast("位置を 右"+x+"mm・下"+y+"mm に設定しました（このパソコンに保存）","ok");
+    },
+    setYear: function(y){ soundClick(); viewYear=y; gyouFilter="全部"; render(); window.scrollTo(0,0); },
+    exportCsv: function(){
+      var list=viewOrders().slice().sort(function(a,b){return (a.no||0)-(b.no||0);});
+      if(!list.length){ showToast("保存する注文がありません","warn"); return; }
+      var rows=[["伝票No.","受渡日","午前受取","入金","お客様名","ふりがな","電話番号","住所","備考","品目","合計(合)","合計(升)"]];
+      list.forEach(function(o){
+        var g=orderGou(o);
+        rows.push([o.no,o.date||"",o.am?"午前":"",o.paid?"入金済":"未入金",o.customer||"",o.furigana||"",o.phone||"",o.address||"",o.note||"",itemsText(o),g,(g/10).toFixed(1)]);
+      });
+      var csv="\uFEFF"+rows.map(function(r){return r.map(function(v){v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",");}).join("\r\n");
+      var name="正月餅注文_"+(viewYear==="now"?seasonYear()+"年度_受付中":viewYear+"年度")+".csv";
+      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=name;
+      document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},1000);
+      showToast("📥 "+name+" を保存しました","ok");
+    },
+    archiveYear: function(){
+      var Y=seasonYear();
+      var ys=prompt("今の注文 "+orders.length+" 件を年度別に保存し、受付画面を空にします。\n保存する年度を確認してください（数字）","" +Y);
+      if(ys===null) return;
+      Y=parseInt(String(ys).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}),10);
+      if(!(Y>2000&&Y<2100)){ showToast("⚠ 年度を数字で入力してください","warn"); return; }
+      if(!confirm(Y+"年度として "+orders.length+" 件を保存し、今年度の一覧を空にします。\n保存した注文は「"+Y+"年度」ボタンからいつでも見られます。\n実行しますか？")) return;
+      var targets=orders.slice(), done=0;
+      isSyncing=true; render();
+      runSeq(targets.map(function(o){ return function(){
+        var upd=Object.assign({},o,{fy:Y});
+        return api("update",{id:o.id,data:JSON.stringify(upd)}).then(function(r){ done++; var f=document.getElementById("footer"); if(f) f.textContent="年度保存中… "+done+"/"+targets.length; return r; });
+      };})).then(function(rs){
+        isSyncing=false;
+        var ng=rs.filter(function(x){return !(x&&x.ok);}).length;
+        loadAll();
+        if(ng) showToast("⚠ "+ng+"件の保存に失敗しました。もう一度「年度保存」を押してください","warn");
+        else { soundClick(); showToast("📦 "+Y+"年度として "+targets.length+" 件を保存しました","ok"); }
+      }).catch(function(){ isSyncing=false; showToast("⚠ 通信エラー。もう一度押してください（保存済みの分はそのままです）","warn"); loadAll(); });
+    },
+    // 検索：文字を入れ→Enterで確定（日本語変換）→もう一度Enterで検索
+    searchKey: function(ev,el){
+      if(ev.key!=="Enter"||ev.isComposing||ev.keyCode===229) return; // 変換確定のEnterは無視
+      ev.preventDefault(); APP.doSearch(el.value);
+    },
+    doSearch: function(v){
+      soundClick(); search=String(v||"").trim(); render();
+      var s=document.getElementById("search-in");
+      if(s){ s.focus(); try{ s.setSelectionRange(s.value.length,s.value.length); }catch(e){} }
+      if(search){ var n=document.querySelectorAll(".screen-only .order-card").length; showToast(n?"🔍 "+n+"件見つかりました":"該当する注文はありません",n?"ok":"warn"); }
+    },
+    setSearch: function(v){ APP.doSearch(v); },
+    setSort: function(k){ soundClick(); if(sortBy===k){ sortDir=-sortDir; } else { sortBy=k; sortDir=1; } render(); },
+    setCustomName: function(i,v){ form.custom[i].n=v; updFormSum(); },
+    setCustomQty: function(i,v){ form.custom[i].q=Math.max(0,v); updFormSum(); },
+    clearForm: function(){
+      soundClick();
+      editingId=null; focusNext="f-customer";
+      form=emptyForm();
+      render();
+    },
+    clearAll: function(){
+      if(!confirm("全注文（"+orders.length+"件）を削除しますか？\nこの操作は取り消せません。"))return;
+      var ans=prompt("本当に削除する場合は「削除」と入力してください");
+      if(ans!=="削除"){ showToast("キャンセルしました","warn"); return; }
+      isSyncing=true; render();
+      var hasArc=allOrders.some(function(o){return o.fy;});
+      var p=hasArc ? runSeq(orders.map(function(o){return function(){return api("delete",{id:o.id});};})).then(function(rs){return {ok:rs.every(function(x){return x&&x.ok;})};})
+                   : api("clear");
+      p.then(function(r){
+        isSyncing=false;
+        if(r.ok){ setOrders(allOrders.filter(function(o){return o.fy;})); render(); }
+        else { showToast("⚠ 削除失敗","warn"); render(); }
+      }).catch(function(e){
+        isSyncing=false;
+        showToast("⚠ 通信エラー","warn"); render();
+      });
+    },
+    reload: function(){ soundClick(); loadAll(true); },
+    print: function(){ soundClick(); window.print(); },
+    init: function(){ focusNext="f-customer"; loadAll(); },
+    addOrder: function(){
+      if(!form.date){soundWarn();showToast("⚠ 受渡日を選択してください","warn");return;}
+      var hasItems=Object.keys(P).some(function(cat){
+        return Object.keys(form.items[cat]).some(function(k){return form.items[cat][k]>0;});
+      })||form.custom.some(function(c){return c.n&&c.q>0;});
+      if(!hasItems){soundWarn();showToast("⚠ 餅の種類と数量を入力してください","warn");return;}
+      if(form.date==="12/31") form.am=true;
+      form.custom.forEach(function(c){ c.n=normName(c.n); });
+
+      if(editingId!==null){
+        // === 編集モード：既存注文を更新 ===
+        var updated=Object.assign(JSON.parse(JSON.stringify(form)),{id:editingId,slip:String(form.no||"")});
+        var custName=form.customer?form.customer+"様":"";
+        var origNo=form.no;
+        if(!(form.no>0)){ soundWarn(); showToast("⚠ 伝票No.を数字で入力してください","warn"); return; }
+        var dupNo=orders.filter(function(o){return o.no===form.no&&o.id!==editingId;})[0];
+        if(dupNo){ soundWarn(); showToast("⚠ 伝票No."+noFmt(form.no)+" は他の注文"+(dupNo.customer?"（"+dupNo.customer+"様）":"")+"で使われています","warn"); return; }
+        isSyncing=true; render();
+        api("update",{id:editingId,data:JSON.stringify(updated)}).then(function(r){
+          isSyncing=false;
+          if(r.ok){
+            // ローカルを更新
+            for(var i=0;i<orders.length;i++){
+              if(orders[i].id===editingId){ orders[i]=updated; break; }
+            }
+            soundSuccess();
+            showToast("💾 伝票No."+noFmt(origNo)+" "+custName+" 変更を保存しました","ok");
+            editingId=null;
+            form=emptyForm();
+            tab="list";
+            document.querySelectorAll(".tabs button").forEach(function(b,i){
+              b.className=(["input","list","summary"][i]==="list")?"active":"";
+            });
+            render();
+          } else {
+            showToast("⚠ "+(r.error||"更新失敗"),"warn"); render();
+          }
+        }).catch(function(e){
+          isSyncing=false;
+          showToast("⚠ 通信エラー","warn"); render();
+        });
+        return;
+      }
+
+      // === 新規登録モード ===
+      // 同一電話番号の既存注文があれば確認
+      var phoneNorm=form.phone.replace(/[^0-9]/g,"");
+      var dup=phoneNorm.length<7?[]:orders.filter(function(o){return (o.phone||"").replace(/[^0-9]/g,"")===phoneNorm;});
+      if(dup.length>0){
+        var names=dup.map(function(o){return "伝票No."+noFmt(o.no)+" "+o.customer+"様("+o.date+")";}).join("\n");
+        if(!confirm("同じ電話番号の注文が既にあります：\n"+names+"\n\n別の注文として登録しますか？")) return;
+      }
+      var customerName=form.customer?form.customer+"様":"";
+      var newOrder=JSON.parse(JSON.stringify(form));
+      newOrder.id=Date.now();
+      isSyncing=true; render();
+      // 登録直前に最新データを取得してからNo.を採番（他端末との重複防止）
+      api("list").then(function(r0){
+        if(r0.ok) setOrders(r0.orders||allOrders);
+        if(newOrder.no>0){
+          var dn=orders.filter(function(o){return o.no===newOrder.no;})[0];
+          if(dn) return {ok:false,dupNo:true,error:"伝票No."+noFmt(newOrder.no)+" は登録済みです"+(dn.customer?"（"+dn.customer+"様）":"")};
+        } else newOrder.no=nextNo();
+        newOrder.slip=String(newOrder.no);
+        return api("add",{data:JSON.stringify(newOrder)});
+      }).then(function(r){
+        isSyncing=false;
+        if(r.dupNo){ soundWarn(); showToast("⚠ "+r.error,"warn"); focusNext="f-no"; render(); return; }
+        if(r.ok){
+          orders.push(newOrder);
+          soundSuccess();
+          showToast("✅ 伝票No."+noFmt(newOrder.no)+" "+customerName+" 登録完了","ok");
+          form=emptyForm(); catTab="komochi"; focusNext="f-customer";
+          render();
+        } else {
+          showToast("⚠ "+(r.error||"登録失敗"),"warn"); render();
+        }
+      }).catch(function(e){
+        isSyncing=false;
+        showToast("⚠ 通信エラー","warn"); render();
+      });
+    },
+    togglePaid: function(id){
+      var o=orders.filter(function(x){return x.id===id;})[0];
+      if(!o) return;
+      var nv=!o.paid;
+      if(!confirm("伝票No."+noFmt(o.no)+" "+(o.customer||"")+"様を「"+(nv?"入金済":"未入金")+"」にしますか？")) return;
+      var upd=JSON.parse(JSON.stringify(o)); upd.paid=nv;
+      isSyncing=true; render();
+      api("update",{id:id,data:JSON.stringify(upd)}).then(function(r){
+        isSyncing=false;
+        if(r.ok){ o.paid=nv; soundClick(); showToast((nv?"💰 入金済":"未入金")+"にしました：伝票No."+noFmt(o.no)+" "+o.customer+"様","ok"); }
+        else showToast("⚠ 更新失敗","warn");
+        render();
+      }).catch(function(){ isSyncing=false; showToast("⚠ 通信エラー","warn"); render(); });
+    },
+    delOrder: function(id){
+      if(!confirm("この注文を削除しますか？"))return;
+      isSyncing=true; render();
+      api("delete",{id:id}).then(function(r){
+        isSyncing=false;
+        if(r.ok){
+          orders=orders.filter(function(o){return o.id!==id;});
+          render();
+        } else { showToast("⚠ 削除失敗","warn"); render(); }
+      }).catch(function(e){
+        isSyncing=false;
+        showToast("⚠ 通信エラー","warn"); render();
+      });
+    },
+    editOrder: function(id){
+      var o=orders.filter(function(x){return x.id===id;})[0];
+      if(!o){ showToast("⚠ 注文が見つかりません","warn"); return; }
+      // 全項目をformに復元（深いコピー）
+      form=JSON.parse(JSON.stringify(o));
+      // 不足プロパティの補完（古いデータ対策）
+      if(!form.address) form.address="";
+      if(!form.note) form.note="";
+      if(!form.slip) form.slip="";
+      if(!form.custom||form.custom.length<3){
+        form.custom=form.custom||[];
+        while(form.custom.length<3) form.custom.push({n:"",q:0});
+      }
+      // 全カテゴリのitemsキーを補完
+      Object.keys(P).forEach(function(cat){
+        if(!form.items[cat]) form.items[cat]={};
+        P[cat].sizes.forEach(function(s){
+          if(form.items[cat][s.l]===undefined) form.items[cat][s.l]=0;
+        });
+      });
+      editingId=id;
+      tab="input";
+      catTab="komochi";
+      soundClick();
+      document.querySelectorAll(".tabs button").forEach(function(b,i){
+        b.className=(["input","list","summary"][i]==="input")?"active":"";
+      });
+      render();
+      showToast("✏️ 編集モード：伝票No."+noFmt(o.no)+" "+o.customer+"様","ok");
+      // 画面上部にスクロール
+      window.scrollTo({top:0,behavior:"smooth"});
+    },
+    cancelEdit: function(){
+      if(!confirm("編集をキャンセルしますか？変更内容は失われます"))return;
+      soundClick();
+      editingId=null;
+      form=emptyForm();
+      render();
+    }
+  };
+})();
+
+APP.switchTab("input");
+APP.init();
+
+// ===== 自動画面フィット機能 =====
+// ウィンドウサイズに応じてコンテンツ全体を縮小して1画面に収める
+function autoFit(){
+  var wrap=document.getElementById("fitWrap");
+  if(!wrap)return;
+  // 一覧・製造指示書は縮小せず通常サイズでスクロール表示
+  if(window.__tab&&window.__tab!=="input"){ wrap.style.transform=""; document.body.style.minHeight=""; return; }
+  // 一旦scaleをリセットして実寸を測る
+  wrap.style.transform="scale(1)";
+  var contentH=wrap.scrollHeight;
+  var contentW=wrap.scrollWidth;
+  var viewH=window.innerHeight;
+  var viewW=window.innerWidth;
+  var scaleH=viewH/contentH;
+  var scaleW=viewW/contentW;
+  var scale=Math.min(scaleH, scaleW, 1); // 拡大はしない
+  // 最小は0.55まで（小さくしすぎない）
+  if(scale<0.55) scale=0.55;
+  if(scale>=0.999){
+    wrap.style.transform="";
+  } else {
+    wrap.style.transform="scale("+scale+")";
+    // scale縮小後の余白を確保するためbodyの最小高を調整
+    document.body.style.minHeight=(contentH*scale)+"px";
+  }
+}
+
+// 初回 + リサイズ + コンテンツ変化時に実行
+window.addEventListener("load", autoFit);
+window.addEventListener("resize", autoFit);
+window.addEventListener("orientationchange", function(){setTimeout(autoFit,200);});
+// レンダリング後にも再計算
+var fitObserver=new MutationObserver(function(){
+  clearTimeout(fitObserver._t);
+  fitObserver._t=setTimeout(autoFit,80);
+});
+fitObserver.observe(document.getElementById("content"), {childList:true,subtree:true,characterData:true});
+// 初回呼び出し
+setTimeout(autoFit, 50);
+
+// ポップアップ外クリックで閉じる
+document.addEventListener("click", function(e){
+  var popup=document.querySelector(".staff-popup");
+  if(!popup)return;
+  var input=document.querySelector(".field-staff");
+  if(popup.contains(e.target)||input===e.target)return;
+  APP.closeStaff();
+});
+</script>
+</body>
+</html>
