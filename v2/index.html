@@ -283,6 +283,12 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-title{display:none}
 .print-only{display:none}
 .price-page{font-size:13px}
+.past-box{margin:4px 0 8px;padding:6px 10px;border:1px solid #c3d4e3;background:#eef4f8;border-radius:10px;font-size:13px}
+.past-h{font-weight:800;color:#1e3a5f;margin-bottom:2px}
+.past-row{padding:2px 0;color:#1c1917}
+.past-y{display:inline-block;background:#1e3a5f;color:#fff;border-radius:5px;padding:0 6px;font-size:11px;font-weight:800}
+.past-copy{margin-left:6px;padding:2px 8px;border:1px solid #1e3a5f;background:#fff;color:#1e3a5f;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer}
+.past-mini{margin-top:3px;font-size:11px;color:#1e3a5f;background:#eef4f8;border-radius:6px;padding:2px 6px;display:inline-block}
 .dlg-bg{position:fixed;inset:0;background:rgba(28,25,23,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding-top:40px}
 .dlg{background:#fff;border-radius:12px;width:min(640px,94vw);max-height:86vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:12px 14px}
 .dlg-h{font-weight:800;font-size:14px;margin-bottom:8px;color:#1c1917}
@@ -517,6 +523,7 @@ var APP = (function(){
     ]).then(function(results){
       var r1=results[0], r2=results[1];
       if(r1.ok) setOrders(r1.orders||[]);
+      if(!priceCache[String(seasonYear())]) fetchPrices(seasonYear(),function(){});
       if(r2.ok) staffList=r2.staff||["臼井","パート"];
       isLoading=false; isSyncing=false;
       render();
@@ -662,6 +669,7 @@ var APP = (function(){
     h+='<div class="col" style="flex:0 0 200px;min-width:160px"><label>電話番号</label><input type="tel" class="field-phone" id="f-phone" value="'+esc(form.phone)+'" placeholder="079-XXX-XXXX" oninput="APP.setField(\'phone\',this.value)" '+nk+'f-no\')"></div>';
     h+='<div class="col no-col"><label class="no-lbl">伝票No.<span class="no-sub">（空欄なら自動）</span></label><input type="text" inputmode="numeric" class="field-slip" id="f-no" value="'+(form.no?form.no:"")+'" placeholder="空欄なら '+noFmt(nn)+'" onfocus="this.select()" oninput="APP.setNo(this.value)" '+nk+'f-furigana\')"><div id="no-warn" class="no-warn">'+noWarnText()+'</div></div>';
     h+='</div>';
+    h+='<div id="past-box">'+pastBoxHtml()+'</div>';
     // ② 伝票No. → ③ 受渡日（＋午前受取）
     var di=Math.max(0,DATES.indexOf(form.date));
     h+='<div class="row" style="margin-top:4px;align-items:flex-end">';
@@ -839,14 +847,45 @@ var APP = (function(){
     return h;
   }
   // ===== 価格設定（このパソコンに保存）=====
-  function loadPrices(){ try{ var p=JSON.parse(localStorage.getItem("mochiPrices")||"{}"); return {tax:p.tax||"in",v:p.v||{}}; }catch(e){ return {tax:"in",v:{}}; } }
-  function savePrices(p){ try{ localStorage.setItem("mochiPrices",JSON.stringify(p)); return true; }catch(e){ return false; } }
+  // 価格表は年度ごとにクラウド（正月餅注文DBの prices シート）へ保存。全端末で共通
+  var priceCache={}, priceYears=[], priceYear=null, priceTimer=null, priceLoading={};
+  function curPriceYear(){ return priceYear||seasonYear(); }
+  function loadPrices(y){ y=String(y||curPriceYear()); var p=priceCache[y]; return p?p:{tax:"in",v:{}}; }
+  function fetchPrices(y,cb){
+    y=String(y); if(priceLoading[y]) return; priceLoading[y]=1;
+    api("getPrices",{year:y}).then(function(r){
+      priceLoading[y]=0;
+      if(!r.ok) return;
+      priceYears=r.years||priceYears;
+      var p=null; try{ p=r.data?JSON.parse(r.data):null; }catch(e){}
+      if(!p&&String(y)===String(seasonYear())){ // 以前このパソコンに保存した価格表があればクラウドへ移す
+        try{ var lp=JSON.parse(localStorage.getItem("mochiPrices")||"null"); if(lp&&lp.v&&Object.keys(lp.v).length){ p={tax:lp.tax||"in",v:lp.v}; priceCache[y]=p; savePrices(p,y,true); } }catch(e){}
+      }
+      priceCache[y]=p||{tax:"in",v:{}};
+      if(cb) cb(); else if(tab==="price") render();
+    }).catch(function(){ priceLoading[y]=0; });
+  }
+  function savePrices(p,y,now){
+    y=String(y||curPriceYear()); priceCache[y]=p;
+    if(priceYears.indexOf(y)<0) priceYears.push(y);
+    clearTimeout(priceTimer);
+    var go=function(){ api("setPrices",{year:y,data:JSON.stringify(p)}).then(function(r){ if(!r.ok) showToast("⚠ 価格表の保存に失敗しました","warn"); }).catch(function(){ showToast("⚠ 通信エラー（価格表は保存されていません）","warn"); }); };
+    if(now) go(); else priceTimer=setTimeout(go,800);
+    return true;
+  }
   function priceKey(cat,l){ return cat+"|"+l; }
   function customNames(){ var m={}; allOrders.forEach(function(o){ (o.custom||[]).forEach(function(c){ if(c.n) m[normName(c.n)]=1; }); }); return Object.keys(m).sort(function(a,b){return a.localeCompare(b,"ja");}); }
   function renderPrice(el){
-    var pr=loadPrices();
+    var Y=String(curPriceYear());
+    if(!priceCache[Y]){ el.innerHTML='<div style="text-align:center;padding:40px;color:#78716c">価格表を読み込み中…</div>'; fetchPrices(Y); return; }
+    var pr=loadPrices(Y);
+    var ys={}; ys[seasonYear()]=1; ys[seasonYear()+1]=1; archivedYears().forEach(function(y){ys[y]=1;}); priceYears.forEach(function(y){ys[y]=1;});
+    var yl=Object.keys(ys).sort(function(a,b){return b-a;});
     var h='<div class="price-page">';
-    h+='<div class="price-head"><b>💴 価格設定</b>　納品書の単価・金額に使います（このパソコンに保存）</div>';
+    h+='<div class="price-head"><b>💴 価格設定</b>　年度ごとに保存されます（全端末共通）。納品書はその注文の年度の価格を使います</div>';
+    h+='<div class="year-bar"><span class="year-lbl">年度</span>';
+    yl.forEach(function(y){ h+='<button class="year-btn'+(String(y)===Y?" active":"")+'" onclick="APP.setPriceYear('+y+')">'+y+'年度'+(+y===seasonYear()?'（今年度）':'')+'</button>'; });
+    h+='<span style="flex:1"></span><button class="year-tool" onclick="APP.copyPrevPrices()">📋 前年度の価格をコピー</button></div>';
     h+='<div class="price-tax">価格の種類：<label><input type="radio" name="ptax" value="in" '+(pr.tax!=="ex"?"checked":"")+' onchange="APP.setPriceTax(\'in\')"> 税込価格（8%込み）</label>　<label><input type="radio" name="ptax" value="ex" '+(pr.tax==="ex"?"checked":"")+' onchange="APP.setPriceTax(\'ex\')"> 税抜価格（8%を上乗せ）</label></div>';
     Object.keys(P).forEach(function(cat){
       h+='<div class="price-sec"><div class="price-sec-h">'+P[cat].label+'</div><div class="price-grid">';
@@ -864,11 +903,12 @@ var APP = (function(){
       h+='<label class="price-item price-wide"><span>'+esc(n)+'</span><input type="text" inputmode="numeric" data-k="'+esc(k)+'" value="'+(v!=null?v:"")+'" placeholder="未設定" oninput="APP.setPrice(this)"><i>円</i></label>';
     });
     h+='</div></div>';
-    h+='<div class="price-foot">入力すると自動で保存されます。空欄の品は納品書の単価・金額が空欄になります。<br><button class="year-tool" onclick="APP.exportPrices()">📥 価格表を書き出す</button> <button class="year-tool" onclick="APP.importPrices()">📤 価格表を読み込む</button></div>';
+    h+='<div class="price-foot">入力すると自動でクラウドに保存されます（'+Y+'年度）。空欄の品は納品書の単価・金額が空欄になります。<br><button class="year-tool" onclick="APP.exportPrices()">📥 価格表を書き出す</button> <button class="year-tool" onclick="APP.importPrices()">📤 価格表を読み込む</button></div>';
     h+='</div>';
     el.innerHTML=h;
   }
-  function unitPrice(cat,l){ var v=loadPrices().v[priceKey(cat,l)]; return (v===""||v==null||isNaN(+v))?null:+v; }
+  function unitPrice(cat,l,y){ var v=loadPrices(y).v[priceKey(cat,l)]; return (v===""||v==null||isNaN(+v))?null:+v; }
+  function orderYear(o){ return o&&o.fy?o.fy:seasonYear(); }
 
   // ===== 納品書印字（EPSON VP-1800・アスクル納品書 182×128mm）=====
   // 位置は用紙左上からのmm。実機でずれる場合は「位置調整」で全体を動かす
@@ -880,10 +920,10 @@ var APP = (function(){
       var nm=P[cat].label.replace(/（.+）/,"");
       P[cat].sizes.slice().sort(function(a,b){return b.g-a.g;}).forEach(function(s){
         var v=((o.items||{})[cat]||{})[s.l]||0;
-        if(v>0) L.push({n:nm+" "+s.l,q:v,u:ovr(o,nm+" "+s.l,unitPrice(cat,s.l))});
+        if(v>0) L.push({n:nm+" "+s.l,q:v,u:ovr(o,nm+" "+s.l,unitPrice(cat,s.l,orderYear(o)))});
       });
     });
-    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q,u:ovr(o,normName(c.n),unitPrice("custom",normName(c.n)))}); });
+    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q,u:ovr(o,normName(c.n),unitPrice("custom",normName(c.n),orderYear(o)))}); });
     return L;
   }
   function ovr(o,name,def){ var sp=o.slipPrices||{}; if(Object.prototype.hasOwnProperty.call(sp,name)){ var v=sp[name]; return (v===""||v==null)?null:+v; } return def; }
@@ -918,7 +958,7 @@ var APP = (function(){
       });
       if(pages.length>1) h+=f(SLIP.memo[0],SLIP.memo[1],'（'+(pi+1)+'/'+pages.length+'枚目）',9);
       if(pi===pages.length-1&&L.length&&L.every(function(r){return r.u!=null;})){ // 単価が全部そろったときだけ合計を印字
-        var t=slipTotals(L);
+        var t=slipTotals(L,orderYear(o));
         h+=f(SLIP.tot.sub8[0]-40,SLIP.tot.sub8[1],'¥'+t.sub.toLocaleString(),12,'width:40mm;text-align:right;');
         h+=f(SLIP.tot.tax8[0]-40,SLIP.tot.tax8[1],'¥'+t.tax.toLocaleString(),12,'width:40mm;text-align:right;');
         h+=f(SLIP.tot.total[0]-60,SLIP.tot.total[1],'¥'+t.total.toLocaleString(),16,'width:60mm;text-align:right;font-weight:bold;');
@@ -955,10 +995,10 @@ var APP = (function(){
     L.forEach(function(r){ var c=d.querySelector('.amt[data-n="'+r.n.replace(/"/g,'\\"')+'"]'); if(c) c.textContent=r.u!=null?(r.u*r.q).toLocaleString()+" 円":"－"; });
     var t=document.getElementById("dlgTot"), miss=L.filter(function(r){return r.u==null;});
     if(miss.length) t.innerHTML='<span class="warn">単価が未入力の品が '+miss.length+' 件あります。合計は計算しません（金額・合計は空欄で印刷）。</span>';
-    else { var x=slipTotals(L); t.innerHTML='8%対象小計 <b>'+x.sub.toLocaleString()+'円</b>　消費税額等 <b>'+x.tax.toLocaleString()+'円</b>　<span class="big">税込合計 '+x.total.toLocaleString()+'円</span>'; }
+    else { var x=slipTotals(L,orderYear(dlgOrder)); t.innerHTML='8%対象小計 <b>'+x.sub.toLocaleString()+'円</b>　消費税額等 <b>'+x.tax.toLocaleString()+'円</b>　<span class="big">税込合計 '+x.total.toLocaleString()+'円</span>'; }
   }
-  function slipTotals(L){
-    var tax=loadPrices().tax, sum=0, missing=false;
+  function slipTotals(L,y){
+    var tax=loadPrices(y).tax, sum=0, missing=false;
     L.forEach(function(r){ if(r.u!=null) sum+=r.u*r.q; else missing=true; });
     if(tax==="ex"){ var tx=Math.floor(sum*0.08); return {sub:sum,tax:tx,total:sum+tx,missing:missing}; }
     return {sub:sum,tax:Math.floor(sum*8/108),total:sum,missing:missing};
@@ -978,6 +1018,26 @@ var APP = (function(){
     el.innerHTML=list.map(function(o){return slipHtml(o,guide);}).join("");
     document.body.classList.add("slip-mode");
     setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove("slip-mode"); el.innerHTML=""; },500); },200);
+  }
+  // 前年度以前の注文（年度保存済み）から、同じお客様（電話番号または名前）の注文を探す
+  function pastOrdersOf(o){
+    var ph=String(o.phone||"").replace(/[^0-9]/g,""), nm=normName(o.customer||"").replace(/\s+/g,"");
+    if(ph.length<7&&nm.length<2) return [];
+    return allOrders.filter(function(x){
+      if(!x.fy||x.id===o.id) return false;
+      var xp=String(x.phone||"").replace(/[^0-9]/g,"");
+      if(ph.length>=7&&xp===ph) return true;
+      return nm.length>=2&&normName(x.customer||"").replace(/\s+/g,"")===nm;
+    }).sort(function(a,b){ return (b.fy-a.fy)||((b.no||0)-(a.no||0)); });
+  }
+  function updPast(){ var b=document.getElementById("past-box"); if(b) b.innerHTML=pastBoxHtml(); }
+  function pastBoxHtml(){
+    var ps=pastOrdersOf(form); if(!ps.length) return "";
+    var h='<div class="past-box"><div class="past-h">📚 過去の注文があります（'+ps.length+'件）</div>';
+    ps.slice(0,3).forEach(function(x){
+      h+='<div class="past-row"><span class="past-y">'+x.fy+'年度</span> '+(x.date||"")+(x.am?' 午前':'')+'　'+esc(itemsText(x))+' <button class="past-copy" onclick="APP.copyPast('+x.id+')">この内容をコピー</button></div>';
+    });
+    return h+'</div>';
   }
   function noWarnText(){
     if(!(form.no>0)) return "";
@@ -1166,6 +1226,7 @@ var APP = (function(){
         h+='</div>';
         h+='<div class="order-items">'+esc(items.join("、"))+'</div>';
         if(o.note) h+='<div class="order-note">📝 '+esc(o.note)+'</div>';
+        if(!readOnly()){ var pz=pastOrdersOf(o); if(pz.length) h+='<div class="past-mini">📚 '+pz[0].fy+'年度：'+esc(itemsText(pz[0]))+'</div>'; }
         h+='</div>';
       });
     }
@@ -1311,7 +1372,7 @@ var APP = (function(){
       form.items[cat][label]=newVal;
       render();
     },
-    setField: function(key,val){ form[key]=val; },
+    setField: function(key,val){ form[key]=val; if(key==="phone"||key==="customer") updPast(); },
     setNo: function(v){
       var d=String(v).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
       form.no=d?parseInt(d,10):0;
@@ -1323,12 +1384,20 @@ var APP = (function(){
       if(!d){ soundWarn(); showToast("⚠ 伝票No.が数字で入っていません","warn"); return; }
       soundClick(); form.no=parseInt(d,10); focusNext="e-no"; render();
     },
+    copyPast: function(id){
+      var x=allOrders.filter(function(o){return o.id===id;})[0]; if(!x) return;
+      soundClick();
+      Object.keys(P).forEach(function(cat){ form.items[cat]={}; P[cat].sizes.forEach(function(s){ form.items[cat][s.l]=((x.items||{})[cat]||{})[s.l]||0; }); });
+      form.custom=(x.custom||[]).map(function(c){return {n:c.n,q:c.q};}); while(form.custom.length<3) form.custom.push({n:"",q:0});
+      if(!form.customer) form.customer=x.customer||""; if(!form.furigana) form.furigana=x.furigana||""; if(!form.phone) form.phone=x.phone||"";
+      render(); showToast("📋 "+x.fy+"年度の注文内容をコピーしました。数量を確認してください","ok");
+    },
     kanaInput: function(el,key,ev,fin){
       if(rendering||!el.isConnected||document.getElementById(el.id)!==el) return; // 画面の書き換え中に消える欄は無視
       if(ev&&ev.isComposing){ form[key]=el.value; return; }
       var v=el.value, nv=romaKana(v,!!fin);
       if(nv!==v){ el.value=nv; try{el.setSelectionRange(nv.length,nv.length);}catch(e){} }
-      var prev=form[key]; form[key]=nv;
+      var prev=form[key]; form[key]=nv; if(key==="customer") updPast();
       // お客様名がひらがなだけなら、ふりがなにも同じ内容を入れる
       if(key==="customer"&&/^[ぁ-んー\s　]*$/.test(nv)&&(!form.furigana||form.furigana===prev||nv.indexOf(form.furigana)===0)){
         form.furigana=nv; var fi=document.getElementById("f-furigana"); if(fi) fi.value=nv;
@@ -1404,27 +1473,40 @@ var APP = (function(){
     setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
     setGyou: function(g){ soundClick(); gyouFilter=g; if(g==="全部"){ sortBy="no"; sortDir=-1; } else { sortBy="furigana"; sortDir=1; } render(); window.scrollTo(0,0); },
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
+    setPriceYear: function(y){ soundClick(); priceYear=+y; render(); },
+    copyPrevPrices: function(){
+      var Y=+curPriceYear(), P0=String(Y-1);
+      var go=function(){
+        var src=priceCache[P0];
+        if(!src||!Object.keys(src.v||{}).length){ showToast(P0+"年度の価格表がありません","warn"); return; }
+        if(Object.keys(loadPrices(Y).v).length&&!confirm(Y+"年度の価格を、"+P0+"年度の価格で上書きします。よろしいですか？")) return;
+        savePrices(JSON.parse(JSON.stringify(src)),Y,true); render(); showToast("📋 "+P0+"年度の価格を"+Y+"年度にコピーしました","ok");
+      };
+      if(priceCache[P0]) go(); else fetchPrices(P0,go);
+    },
     setPrice: function(el){
-      var p=loadPrices(), v=String(el.value).replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
+      var p=JSON.parse(JSON.stringify(loadPrices())), v=String(el.value).replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
       if(el.value!==v) el.value=v;
       if(v==="") delete p.v[el.getAttribute("data-k")]; else p.v[el.getAttribute("data-k")]=+v;
       savePrices(p);
     },
-    setPriceTax: function(t){ var p=loadPrices(); p.tax=t; savePrices(p); showToast(t==="ex"?"税抜価格として計算します":"税込価格として計算します","ok"); },
+    setPriceTax: function(t){ var p=JSON.parse(JSON.stringify(loadPrices())); p.tax=t; savePrices(p); showToast(t==="ex"?"税抜価格として計算します":"税込価格として計算します","ok"); },
     exportPrices: function(){
-      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(loadPrices(),null,1)],{type:"application/json"})); a.download="正月餅_価格表.json";
+      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(loadPrices(),null,1)],{type:"application/json"})); a.download="正月餅_価格表_"+curPriceYear()+"年度.json";
       document.body.appendChild(a); a.click(); setTimeout(function(){a.remove();},500); showToast("📥 価格表を書き出しました","ok");
     },
     importPrices: function(){
       var i=document.createElement("input"); i.type="file"; i.accept=".json,application/json";
-      i.onchange=function(){ var fr=new FileReader(); fr.onload=function(){ try{ var p=JSON.parse(fr.result); if(!p.v) throw 0; savePrices({tax:p.tax||"in",v:p.v}); render(); showToast("📤 価格表を読み込みました","ok"); }catch(e){ showToast("⚠ 読み込めないファイルです","warn"); } }; fr.readAsText(i.files[0]); };
+      i.onchange=function(){ var fr=new FileReader(); fr.onload=function(){ try{ var p=JSON.parse(fr.result); if(!p.v) throw 0; savePrices({tax:p.tax||"in",v:p.v},null,true); render(); showToast("📤 価格表を読み込みました","ok"); }catch(e){ showToast("⚠ 読み込めないファイルです","warn"); } }; fr.readAsText(i.files[0]); };
       i.click();
     },
     // 納品書：印刷前に単価を確認・手入力できる画面を開く
     slipOne: function(id){
       soundClick();
       var o=viewOrders().filter(function(x){return x.id===id;})[0]; if(!o) return;
-      dlgOrder=JSON.parse(JSON.stringify(o)); renderSlipDlg();
+      dlgOrder=JSON.parse(JSON.stringify(o));
+      var y=String(orderYear(o));
+      if(!priceCache[y]) fetchPrices(y,renderSlipDlg); else renderSlipDlg();
     },
     dlgPrice: function(el){
       var v=String(el.value).replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
