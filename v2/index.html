@@ -282,6 +282,21 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1917}
 .print-title{display:none}
 .print-only{display:none}
+.price-page{font-size:13px}
+.price-head{padding:8px 10px;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:10px;margin-bottom:8px}
+.price-tax{margin:0 0 10px;padding:6px 10px;border:1px solid #e7e5e4;border-radius:10px}
+.price-tax label{display:inline-flex !important;align-items:center;gap:4px;margin:0 12px 0 0 !important;font-size:13px !important;font-weight:700}
+.price-tax input{width:auto !important}
+.price-sec{margin-bottom:10px;border:1px solid #d6d3d1;border-radius:10px;overflow:hidden}
+.price-sec-h{background:#44403c;color:#fff;font-weight:800;padding:5px 10px}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;padding:8px}
+.price-item{display:flex;align-items:center;gap:6px;background:#fafaf9;border:1px solid #e7e5e4;border-radius:8px;padding:4px 8px}
+.price-item span{flex:1;font-weight:800;font-size:13px}
+.price-item input{width:80px !important;text-align:right;font-size:15px !important;padding:4px 6px !important}
+.price-item i{font-style:normal;color:#78716c}
+.price-wide{grid-column:span 2}
+.price-old{opacity:.55}
+.price-foot{font-size:12px;color:#57534e;padding:6px 2px}
 .year-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;padding:6px 8px;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:10px}
 .year-lbl{font-size:12px;font-weight:800;color:#57534e;margin-right:2px}
 .year-btn{padding:6px 12px;border:1px solid #d6d3d1;background:#fff;border-radius:8px;font-size:12px;font-weight:700;color:#44403c;cursor:pointer}
@@ -365,6 +380,7 @@ body.slip-mode #slipPrint{display:block}
     <button class="active" onclick="APP.switchTab('input')">📝 注文入力画面</button>
     <button onclick="APP.switchTab('list')">📋 日別注文一覧</button>
     <button onclick="APP.switchTab('summary')">🏭 製造指示書</button>
+    <button onclick="APP.switchTab('price')">💴 価格設定</button>
   </div>
   <div class="body" id="content"></div>
   <div class="footer" id="footer"></div>
@@ -604,6 +620,7 @@ var APP = (function(){
     }
     if(tab==="input") renderInput(el);
     else if(tab==="list") renderList(el);
+    else if(tab==="price") renderPrice(el);
     else renderSummary(el);
     var status=isSyncing?" 🔄 同期中...":" ✅ クラウド保存";
     document.getElementById("footer").textContent="登録済み注文: "+orders.length+"件"+status;
@@ -805,9 +822,41 @@ var APP = (function(){
     if(readOnly()) h+='<div class="ro-note">📚 '+viewYear+'年度の保存データを表示中です（見るだけ・編集はできません）</div>';
     return h;
   }
+  // ===== 価格設定（このパソコンに保存）=====
+  function loadPrices(){ try{ var p=JSON.parse(localStorage.getItem("mochiPrices")||"{}"); return {tax:p.tax||"in",v:p.v||{}}; }catch(e){ return {tax:"in",v:{}}; } }
+  function savePrices(p){ try{ localStorage.setItem("mochiPrices",JSON.stringify(p)); return true; }catch(e){ return false; } }
+  function priceKey(cat,l){ return cat+"|"+l; }
+  function customNames(){ var m={}; allOrders.forEach(function(o){ (o.custom||[]).forEach(function(c){ if(c.n) m[normName(c.n)]=1; }); }); return Object.keys(m).sort(function(a,b){return a.localeCompare(b,"ja");}); }
+  function renderPrice(el){
+    var pr=loadPrices();
+    var h='<div class="price-page">';
+    h+='<div class="price-head"><b>💴 価格設定</b>　納品書の単価・金額に使います（このパソコンに保存）</div>';
+    h+='<div class="price-tax">価格の種類：<label><input type="radio" name="ptax" value="in" '+(pr.tax!=="ex"?"checked":"")+' onchange="APP.setPriceTax(\'in\')"> 税込価格（8%込み）</label>　<label><input type="radio" name="ptax" value="ex" '+(pr.tax==="ex"?"checked":"")+' onchange="APP.setPriceTax(\'ex\')"> 税抜価格（8%を上乗せ）</label></div>';
+    Object.keys(P).forEach(function(cat){
+      h+='<div class="price-sec"><div class="price-sec-h">'+P[cat].label+'</div><div class="price-grid">';
+      P[cat].sizes.forEach(function(s){
+        var k=priceKey(cat,s.l), v=pr.v[k];
+        h+='<label class="price-item'+(s.hide?' price-old':'')+'"><span>'+s.l+'</span><input type="text" inputmode="numeric" data-k="'+esc(k)+'" value="'+(v!=null?v:"")+'" placeholder="未設定" oninput="APP.setPrice(this)"><i>円</i></label>';
+      });
+      h+='</div></div>';
+    });
+    var cn=customNames();
+    h+='<div class="price-sec"><div class="price-sec-h">特注（登録済みの品名）</div><div class="price-grid">';
+    if(!cn.length) h+='<div style="color:#a8a29e;font-size:12px">まだ特注の品名はありません</div>';
+    cn.forEach(function(n){
+      var k=priceKey("custom",n), v=pr.v[k];
+      h+='<label class="price-item price-wide"><span>'+esc(n)+'</span><input type="text" inputmode="numeric" data-k="'+esc(k)+'" value="'+(v!=null?v:"")+'" placeholder="未設定" oninput="APP.setPrice(this)"><i>円</i></label>';
+    });
+    h+='</div></div>';
+    h+='<div class="price-foot">入力すると自動で保存されます。空欄の品は納品書の単価・金額が空欄になります。<br><button class="year-tool" onclick="APP.exportPrices()">📥 価格表を書き出す</button> <button class="year-tool" onclick="APP.importPrices()">📤 価格表を読み込む</button></div>';
+    h+='</div>';
+    el.innerHTML=h;
+  }
+  function unitPrice(cat,l){ var v=loadPrices().v[priceKey(cat,l)]; return (v===""||v==null||isNaN(+v))?null:+v; }
+
   // ===== 納品書印字（EPSON VP-1800・アスクル納品書 182×128mm）=====
   // 位置は用紙左上からのmm。実機でずれる場合は「位置調整」で全体を動かす
-  var SLIP={date:{y:[63.5,10.6],m:[80.5,9.6],d:[94,9.6]},name:[21,24.3],no:[63,3.4],am:[104,10.3],tel:[63,17.2],rows:{y0:48.7,h:6.9,name:22,qty:85,note:158},memo:[19.5,104.5]};
+  var SLIP={date:{y:[63.5,10.6],m:[80.5,9.6],d:[94,9.6]},name:[21,24.3],no:[112,3.6],amt:[154.2,149.2,144.9,140.9,136.8,132.7,128.6,124],tot:{sub8:[149.5,110.8],tax8:[179,111.6],total:[179,117.8]},am:[104,10.3],tel:[63,17.2],rows:{y0:48.7,h:6.9,name:22,qty:85,unit:103.5,note:158},memo:[19.5,104.5]};
   function slipAdj(){ try{ var a=JSON.parse(localStorage.getItem("slipAdj")||"{}"); return {x:+a.x||0,y:+a.y||0}; }catch(e){ return {x:0,y:0}; } }
   function slipLines(o){
     var L=[];
@@ -815,15 +864,20 @@ var APP = (function(){
       var nm=P[cat].label.replace(/（.+）/,"");
       P[cat].sizes.slice().sort(function(a,b){return b.g-a.g;}).forEach(function(s){
         var v=((o.items||{})[cat]||{})[s.l]||0;
-        if(v>0) L.push({n:nm+" "+s.l,q:v});
+        if(v>0) L.push({n:nm+" "+s.l,q:v,u:unitPrice(cat,s.l)});
       });
     });
-    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q}); });
+    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q,u:unitPrice("custom",normName(c.n))}); });
     return L;
   }
   function slipHtml(o,withGuide){
     var a=slipAdj(), L=slipLines(o), pages=[];
     for(var i=0;i<Math.max(L.length,1);i+=8) pages.push(L.slice(i,i+8));
+    var digits=function(n,y){ // 金額欄のマス目に1桁ずつ（右から一の位）
+      var s=String(Math.round(n)), out='';
+      for(var i=0;i<s.length&&i<SLIP.amt.length;i++){ var ch=s.charAt(s.length-1-i); out+=f(SLIP.amt[i]-1.3,y,ch,12,'width:2.6mm;text-align:center;'); }
+      return out;
+    };
     var f=function(x,y,txt,pt,extra){ return '<div class="f" style="left:'+(x+a.x).toFixed(1)+'mm;top:'+(y+a.y).toFixed(1)+'mm;font-size:'+(pt||11)+'pt;'+(extra||'')+'">'+txt+'</div>'; };
     var dm=String(o.date||"").split("/"), yr=o.fy||seasonYear();
     return pages.map(function(rows,pi){
@@ -840,11 +894,28 @@ var APP = (function(){
         var y=SLIP.rows.y0+k*SLIP.rows.h;
         h+=f(SLIP.rows.name,y,esc(r.n),11);
         h+=f(SLIP.rows.qty,y,String(r.q),12,'width:15mm;text-align:right;');
+        if(r.u!=null){
+          h+=f(SLIP.rows.unit,y,r.u.toLocaleString(),11,'width:16mm;text-align:right;');
+          h+=digits(r.u*r.q,y);
+        }
       });
       if(pages.length>1) h+=f(SLIP.memo[0],SLIP.memo[1],'（'+(pi+1)+'/'+pages.length+'枚目）',9);
+      if(pi===pages.length-1&&L.some(function(r){return r.u!=null;})){
+        var t=slipTotals(L);
+        h+=f(SLIP.tot.sub8[0]-40,SLIP.tot.sub8[1],'¥'+t.sub.toLocaleString(),12,'width:40mm;text-align:right;');
+        h+=f(SLIP.tot.tax8[0]-40,SLIP.tot.tax8[1],'¥'+t.tax.toLocaleString(),12,'width:40mm;text-align:right;');
+        h+=f(SLIP.tot.total[0]-60,SLIP.tot.total[1],'¥'+t.total.toLocaleString(),16,'width:60mm;text-align:right;font-weight:bold;');
+        if(t.missing) h+=f(SLIP.memo[0],SLIP.memo[1]+4.5,'※単価未設定の品あり',9);
+      }
       h+='</div>';
       return h;
     }).join("");
+  }
+  function slipTotals(L){
+    var tax=loadPrices().tax, sum=0, missing=false;
+    L.forEach(function(r){ if(r.u!=null) sum+=r.u*r.q; else missing=true; });
+    if(tax==="ex"){ var tx=Math.floor(sum*0.08); return {sub:sum,tax:tx,total:sum+tx,missing:missing}; }
+    return {sub:sum,tax:Math.floor(sum*8/108),total:sum,missing:missing};
   }
   function slipGuide(){ // 白紙での位置確認用の枠線（実際の用紙に近い位置）
     var a=slipAdj(), s='<svg class="bg" viewBox="0 0 182 128" style="left:'+a.x+'mm;top:'+a.y+'mm" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#999" stroke-width="0.25">';
@@ -1178,7 +1249,7 @@ var APP = (function(){
       soundClick();
       tab=t; window.__tab=t;
       document.querySelectorAll(".tabs button").forEach(function(b,i){
-        b.className=(["input","list","summary"][i]===t)?"active":"";
+        b.className=(["input","list","summary","price"][i]===t)?"active":"";
       });
       render();
       // 一覧・製造指示書は他端末の登録を反映するため裏で再取得
@@ -1287,11 +1358,29 @@ var APP = (function(){
     setDateFilter: function(d){ soundClick(); dateFilter=d; render(); },
     setGyou: function(g){ soundClick(); gyouFilter=g; if(g==="全部"){ sortBy="no"; sortDir=-1; } else { sortBy="furigana"; sortDir=1; } render(); window.scrollTo(0,0); },
     printList: function(all){ soundClick(); printAllGyou=!!all; render(); setTimeout(function(){ window.print(); printAllGyou=false; render(); },150); },
+    setPrice: function(el){
+      var p=loadPrices(), v=String(el.value).replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
+      if(el.value!==v) el.value=v;
+      if(v==="") delete p.v[el.getAttribute("data-k")]; else p.v[el.getAttribute("data-k")]=+v;
+      savePrices(p);
+    },
+    setPriceTax: function(t){ var p=loadPrices(); p.tax=t; savePrices(p); showToast(t==="ex"?"税抜価格として計算します":"税込価格として計算します","ok"); },
+    exportPrices: function(){
+      var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(loadPrices(),null,1)],{type:"application/json"})); a.download="正月餅_価格表.json";
+      document.body.appendChild(a); a.click(); setTimeout(function(){a.remove();},500); showToast("📥 価格表を書き出しました","ok");
+    },
+    importPrices: function(){
+      var i=document.createElement("input"); i.type="file"; i.accept=".json,application/json";
+      i.onchange=function(){ var fr=new FileReader(); fr.onload=function(){ try{ var p=JSON.parse(fr.result); if(!p.v) throw 0; savePrices({tax:p.tax||"in",v:p.v}); render(); showToast("📤 価格表を読み込みました","ok"); }catch(e){ showToast("⚠ 読み込めないファイルです","warn"); } }; fr.readAsText(i.files[0]); };
+      i.click();
+    },
     slipOne: function(id){
       soundClick();
       var o=viewOrders().filter(function(x){return x.id===id;})[0]; if(!o) return;
       var n=slipLines(o).length;
       if(n>8) showToast("品目が"+n+"行あるため、納品書は"+Math.ceil(n/8)+"枚になります","warn");
+      var miss=slipLines(o).filter(function(r){return r.u==null;}).map(function(r){return r.n;});
+      if(miss.length) showToast("単価未設定："+miss.join("、")+"（価格設定タブで入力）","warn");
       printSlips([o],false);
     },
     slipTest: function(){
