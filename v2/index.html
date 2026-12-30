@@ -834,7 +834,7 @@ var APP = (function(){
       if(dm.length===2){ h+=f(SLIP.date.m[0],SLIP.date.m[1],String(+dm[0]),16,'font-weight:bold;'); h+=f(SLIP.date.d[0],SLIP.date.d[1],String(+dm[1]),16,'font-weight:bold;'); }
       if(o.am) h+=f(SLIP.am[0],SLIP.am[1],'午前',14,'font-weight:bold;');            // 日付の右に「午前」
       h+=f(SLIP.no[0],SLIP.no[1],'伝票No. '+(o.no||""),16,'font-weight:bold;');        // 日付の上に伝票No.（大きく）
-      if(o.phone) h+=f(SLIP.tel[0],SLIP.tel[1],'TEL '+esc(o.phone),10);               // 日付の下に電話番号
+      if(o.phone) h+=f(SLIP.tel[0],SLIP.tel[1],'TEL '+esc(o.phone),13,'font-weight:bold;');               // 日付の下に電話番号
       h+=f(SLIP.name[0],SLIP.name[1],esc(o.customer||""),16,'font-weight:bold;');
       rows.forEach(function(r,k){
         var y=SLIP.rows.y0+k*SLIP.rows.h;
