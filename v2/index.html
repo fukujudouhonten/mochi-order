@@ -283,6 +283,22 @@ input:focus{border-color:#292524;box-shadow:inset 0 2px 3px rgba(0,0,0,0.04),0 0
 .print-title{display:none}
 .print-only{display:none}
 .price-page{font-size:13px}
+.dlg-bg{position:fixed;inset:0;background:rgba(28,25,23,.45);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding-top:40px}
+.dlg{background:#fff;border-radius:12px;width:min(640px,94vw);max-height:86vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:12px 14px}
+.dlg-h{font-weight:800;font-size:14px;margin-bottom:8px;color:#1c1917}
+.dlg-t{width:100%;border-collapse:collapse;font-size:14px}
+.dlg-t th{background:#f5f5f4;font-size:12px;padding:5px;border-bottom:1px solid #d6d3d1;text-align:left}
+.dlg-t td{padding:4px 5px;border-bottom:1px solid #f0efed}
+.dlg-t td.r{text-align:right;white-space:nowrap}
+.dlg-t input{width:100px !important;text-align:right;font-size:15px !important;padding:4px 6px !important}
+.dlg-tot{margin:10px 0;padding:8px 10px;background:#f7f4ee;border-radius:8px;font-size:13px}
+.dlg-tot .big{font-size:17px;font-weight:900;color:#7f1d1d;margin-left:6px}
+.dlg-tot .warn{color:#b45309;font-weight:700}
+.dlg-btns{display:flex;gap:8px;justify-content:flex-end}
+.dlg-btns button{padding:9px 14px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer;border:1px solid #d6d3d1;background:#fff}
+.dlg-btns .dlg-save{background:#f5f5f4}
+.dlg-btns .dlg-print{background:#7f1d1d;color:#fff;border-color:#7f1d1d}
+@media print{#slipDlg{display:none}}
 .price-head{padding:8px 10px;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:10px;margin-bottom:8px}
 .price-tax{margin:0 0 10px;padding:6px 10px;border:1px solid #e7e5e4;border-radius:10px}
 .price-tax label{display:inline-flex !important;align-items:center;gap:4px;margin:0 12px 0 0 !important;font-size:13px !important;font-weight:700}
@@ -864,12 +880,13 @@ var APP = (function(){
       var nm=P[cat].label.replace(/（.+）/,"");
       P[cat].sizes.slice().sort(function(a,b){return b.g-a.g;}).forEach(function(s){
         var v=((o.items||{})[cat]||{})[s.l]||0;
-        if(v>0) L.push({n:nm+" "+s.l,q:v,u:unitPrice(cat,s.l)});
+        if(v>0) L.push({n:nm+" "+s.l,q:v,u:ovr(o,nm+" "+s.l,unitPrice(cat,s.l))});
       });
     });
-    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q,u:unitPrice("custom",normName(c.n))}); });
+    (o.custom||[]).forEach(function(c){ if(c.n&&c.q>0) L.push({n:normName(c.n),q:c.q,u:ovr(o,normName(c.n),unitPrice("custom",normName(c.n)))}); });
     return L;
   }
+  function ovr(o,name,def){ var sp=o.slipPrices||{}; if(Object.prototype.hasOwnProperty.call(sp,name)){ var v=sp[name]; return (v===""||v==null)?null:+v; } return def; }
   function slipHtml(o,withGuide){
     var a=slipAdj(), L=slipLines(o), pages=[];
     for(var i=0;i<Math.max(L.length,1);i+=8) pages.push(L.slice(i,i+8));
@@ -900,16 +917,45 @@ var APP = (function(){
         }
       });
       if(pages.length>1) h+=f(SLIP.memo[0],SLIP.memo[1],'（'+(pi+1)+'/'+pages.length+'枚目）',9);
-      if(pi===pages.length-1&&L.some(function(r){return r.u!=null;})){
+      if(pi===pages.length-1&&L.length&&L.every(function(r){return r.u!=null;})){ // 単価が全部そろったときだけ合計を印字
         var t=slipTotals(L);
         h+=f(SLIP.tot.sub8[0]-40,SLIP.tot.sub8[1],'¥'+t.sub.toLocaleString(),12,'width:40mm;text-align:right;');
         h+=f(SLIP.tot.tax8[0]-40,SLIP.tot.tax8[1],'¥'+t.tax.toLocaleString(),12,'width:40mm;text-align:right;');
         h+=f(SLIP.tot.total[0]-60,SLIP.tot.total[1],'¥'+t.total.toLocaleString(),16,'width:60mm;text-align:right;font-weight:bold;');
-        if(t.missing) h+=f(SLIP.memo[0],SLIP.memo[1]+4.5,'※単価未設定の品あり',9);
       }
       h+='</div>';
       return h;
     }).join("");
+  }
+  var dlgOrder=null;
+  function saveSlipPrices(o){ // 手入力した単価を注文に保存（他の端末でも同じ単価で印刷できる）
+    if(readOnly()) return;
+    var cur=orders.filter(function(x){return x.id===o.id;})[0]; if(!cur) return;
+    if(JSON.stringify(cur.slipPrices||{})===JSON.stringify(o.slipPrices||{})) return;
+    cur.slipPrices=o.slipPrices;
+    api("update",{id:o.id,data:JSON.stringify(cur)}).then(function(r){ if(!r.ok) showToast("⚠ 単価の保存に失敗しました","warn"); }).catch(function(){ showToast("⚠ 通信エラー（単価は保存されていません）","warn"); });
+  }
+  function renderSlipDlg(){
+    var o=dlgOrder, L=slipLines(o), d=document.getElementById("slipDlg");
+    if(!d){ d=document.createElement("div"); d.id="slipDlg"; document.body.appendChild(d); }
+    var h='<div class="dlg-bg" onclick="if(event.target===this)APP.dlgClose()"><div class="dlg">';
+    h+='<div class="dlg-h">🧾 納品書　伝票No.'+(o.no||"")+'　'+esc(o.customer||"（名前なし）")+(o.customer?' 様':'')+'　受渡 '+(o.date||"")+(o.am?' 午前':'')+'</div>';
+    h+='<table class="dlg-t"><thead><tr><th>品名</th><th>数量</th><th>単価（円）</th><th>金額</th></tr></thead><tbody>';
+    L.forEach(function(r){
+      h+='<tr><td>'+esc(r.n)+'</td><td class="r">'+r.q+'</td><td><input type="text" inputmode="numeric" data-n="'+esc(r.n)+'" value="'+(r.u!=null?r.u:"")+'" placeholder="未入力" oninput="APP.dlgPrice(this)"></td><td class="r amt" data-n="'+esc(r.n)+'"></td></tr>';
+    });
+    h+='</tbody></table><div class="dlg-tot" id="dlgTot"></div>';
+    h+='<div class="dlg-btns"><button class="dlg-close" onclick="APP.dlgClose()">閉じる</button><button class="dlg-save" onclick="APP.dlgSave()">💾 単価を保存</button><button class="dlg-print" onclick="APP.dlgPrint()">🖨 納品書を印刷</button></div>';
+    h+='</div></div>';
+    d.innerHTML=h; updSlipDlg();
+    var first=d.querySelector('input[value=""]')||d.querySelector("input"); if(first) first.focus();
+  }
+  function updSlipDlg(){
+    var L=slipLines(dlgOrder), d=document.getElementById("slipDlg"); if(!d) return;
+    L.forEach(function(r){ var c=d.querySelector('.amt[data-n="'+r.n.replace(/"/g,'\\"')+'"]'); if(c) c.textContent=r.u!=null?(r.u*r.q).toLocaleString()+" 円":"－"; });
+    var t=document.getElementById("dlgTot"), miss=L.filter(function(r){return r.u==null;});
+    if(miss.length) t.innerHTML='<span class="warn">単価が未入力の品が '+miss.length+' 件あります。合計は計算しません（金額・合計は空欄で印刷）。</span>';
+    else { var x=slipTotals(L); t.innerHTML='8%対象小計 <b>'+x.sub.toLocaleString()+'円</b>　消費税額等 <b>'+x.tax.toLocaleString()+'円</b>　<span class="big">税込合計 '+x.total.toLocaleString()+'円</span>'; }
   }
   function slipTotals(L){
     var tax=loadPrices().tax, sum=0, missing=false;
@@ -1374,15 +1420,27 @@ var APP = (function(){
       i.onchange=function(){ var fr=new FileReader(); fr.onload=function(){ try{ var p=JSON.parse(fr.result); if(!p.v) throw 0; savePrices({tax:p.tax||"in",v:p.v}); render(); showToast("📤 価格表を読み込みました","ok"); }catch(e){ showToast("⚠ 読み込めないファイルです","warn"); } }; fr.readAsText(i.files[0]); };
       i.click();
     },
+    // 納品書：印刷前に単価を確認・手入力できる画面を開く
     slipOne: function(id){
       soundClick();
       var o=viewOrders().filter(function(x){return x.id===id;})[0]; if(!o) return;
+      dlgOrder=JSON.parse(JSON.stringify(o)); renderSlipDlg();
+    },
+    dlgPrice: function(el){
+      var v=String(el.value).replace(/[０-９]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);}).replace(/[^0-9]/g,"");
+      if(el.value!==v) el.value=v;
+      dlgOrder.slipPrices=dlgOrder.slipPrices||{}; dlgOrder.slipPrices[el.getAttribute("data-n")]=v;
+      updSlipDlg();
+    },
+    dlgClose: function(){ dlgOrder=null; var d=document.getElementById("slipDlg"); if(d) d.remove(); },
+    dlgPrint: function(){
+      var o=dlgOrder; if(!o) return;
       var n=slipLines(o).length;
       if(n>8) showToast("品目が"+n+"行あるため、納品書は"+Math.ceil(n/8)+"枚になります","warn");
-      var miss=slipLines(o).filter(function(r){return r.u==null;}).map(function(r){return r.n;});
-      if(miss.length) showToast("単価未設定："+miss.join("、")+"（価格設定タブで入力）","warn");
-      printSlips([o],false);
+      saveSlipPrices(o);
+      APP.dlgClose(); printSlips([o],false);
     },
+    dlgSave: function(){ if(dlgOrder){ saveSlipPrices(dlgOrder); showToast("単価を保存しました","ok"); } APP.dlgClose(); },
     slipTest: function(){
       soundClick();
       var o=viewOrders()[0]||{customer:"福壽堂 太郎",date:"12/30",am:true,no:123,phone:"079-236-0302",items:{kagami:{"1升":1,"5合":2},komochi:{"1升":3}},custom:[]};
